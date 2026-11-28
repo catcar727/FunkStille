@@ -13,6 +13,10 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         Vpn.apply(c);
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+            try {
+                String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+                c.getSharedPreferences("funkstille", Context.MODE_PRIVATE).edit().putString("updatedTo", v).apply();
+            } catch (Exception ignored) {}
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             // 1) direkt öffnen (klappt mit der Erlaubnis „Über anderen Apps einblenden“)
             try { c.startActivity(open); } catch (Exception ignored) {}

@@ -40,5 +40,5 @@ jobs:
             gh release delete-asset "v${VER}" "funkstille-${VER}-release.apk" -y || true
             gh release upload "v${VER}" "funkstille-${VER}-release.apk" --clobber
           else
-            gh release create "v${VER}" "funkstille-${VER}-release.apk" --title "FunkStille ${VER}" --notes "FunkStille ${VER}" --latest
+            gh release create "v${VER}" "funkstille-${VER}-release.apk" --title "FunkStille ${VER}" --notes-file notes.txt --latest
           fi

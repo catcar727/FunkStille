@@ -29,17 +29,9 @@ final class Store {
     static boolean master(Context c) { return p(c).getBoolean("master", true); }
     static void setMaster(Context c, boolean v) { p(c).edit().putBoolean("master", v).apply(); }
 
-    static boolean openAfter(Context c) { return p(c).getBoolean("openAfter", true); }
-    static void setOpenAfter(Context c, boolean v) { p(c).edit().putBoolean("openAfter", v).apply(); }
 
-    static boolean showSystem(Context c) { return p(c).getBoolean("showSystem", false); }
-    static void setShowSystem(Context c, boolean v) { p(c).edit().putBoolean("showSystem", v).apply(); }
 
-    static boolean usageOn(Context c) { return p(c).getBoolean("usageOn", false); }
-    static void setUsageOn(Context c, boolean v) { p(c).edit().putBoolean("usageOn", v).apply(); }
 
-    static boolean overlayAsked(Context c) { return p(c).getBoolean("overlayAsked", false); }
-    static void setOverlayAsked(Context c) { p(c).edit().putBoolean("overlayAsked", true).apply(); }
 
     // ---- Sperrlog: Zeit|Paket|Ziel
     private static File logFile(Context c) { return new File(c.getFilesDir(), "sperrlog.txt"); }
