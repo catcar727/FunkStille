@@ -242,7 +242,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean usageAllowed() { return UsageHelper.allowed(MainActivity.this); }
 
         @JavascriptInterface public void openUsageAccess() {
-            try { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (Exception ignored) {}
+            try {
+                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                try { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (Exception ignored) {}
+            }
+        }
+
+        @JavascriptInterface public void openAppInfo() {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface public void loadUsage() {

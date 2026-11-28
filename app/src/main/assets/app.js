@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.2';
+const VER = N ? N.version() : '1.3';
 const UPD_REPO = 'catcar727/FunkStille';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -133,7 +133,8 @@ $('#search').addEventListener('input', e => { query = e.target.value.trim(); ren
 $('#filters').addEventListener('click', e => {
   const c = e.target.closest('[data-f]'); if (!c) return;
   filter = c.dataset.f; $$('#filters .chip').forEach(x => x.classList.toggle('on', x === c));
-  if (filter === 'data' && cfg.usageOn) refreshUsage();
+  if (filter === 'data' && !cfg.usageOn) { cfg.usageOn = true; saveCfg(); if (N && !N.usageAllowed()) { toast('Bitte „Nutzungszugriff“ für FunkStille erlauben'); N.openUsageAccess(); } }
+  if (filter === 'data') refreshUsage();
   renderList();
 });
 function setMaster(on) {
@@ -182,7 +183,7 @@ function show(v) {
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); });
 
 /* ---------- Einstellungen ---------- */
-function sw(id, on) { return `<span class="sw"><input type="checkbox" data-set="${id}" ${on ? 'checked' : ''}><span></span></span>`; }
+function sw(id, on) { return `<label class="sw"><input type="checkbox" data-set="${id}" ${on ? 'checked' : ''}><span></span></label>`; }
 function row(l, s, right) { return `<div class="set"><div class="l">${l}${s ? '<small>' + s + '</small>' : ''}</div>${right}</div>`; }
 function renderSettings() {
   const ua = N ? N.usageAllowed() : false, ov = N ? N.canOverlay() : false;
@@ -195,7 +196,10 @@ function renderSettings() {
   h += row('VPN-Einstellungen', 'Für „Durchgehend aktives VPN“ – dann sperrt FunkStille auch direkt nach dem Hochfahren', '<button class="btn" data-act="vpnSet">Öffnen</button>');
   h += '<div class="sec-t">Datenverbrauch</div>';
   h += row('Verbrauch pro App anzeigen', cfg.usageOn ? (ua ? 'WLAN und Mobil der letzten 30 Tage' : 'Nutzungszugriff fehlt noch') : 'WLAN und Mobil der letzten 30 Tage', sw('usageOn', cfg.usageOn));
-  if (cfg.usageOn && !ua) h += row('Nutzungszugriff erlauben', 'Android braucht das, um den Verbrauch zu zeigen', '<button class="btn" data-act="usage">Erlauben</button>');
+  if (cfg.usageOn && !ua) {
+    h += row('Nutzungszugriff erlauben', 'In der Liste „FunkStille“ antippen und „Zugriff auf Nutzungsdaten“ einschalten', '<button class="btn" data-act="usage">Erlauben</button>');
+    h += row('Schalter dort grau?', 'Android sperrt das bei Apps außerhalb des Play Store. App-Info öffnen → oben rechts ⋮ → „Eingeschränkte Einstellungen zulassen“, dann nochmal „Erlauben“.', '<button class="btn" data-act="appInfo">App-Info</button>');
+  }
   h += '<div class="sec-t">Sperrlog</div>';
   h += row('Sperrlog leeren', log.length + ' Einträge – nur auf diesem Gerät', '<button class="btn" data-act="clearLog">Leeren</button>');
   h += '<div class="sec-t">Updates</div>';
@@ -228,6 +232,7 @@ $('#settings').addEventListener('click', e => {
       renderSettings(); renderList(); renderHero('Alle Apps sind wieder frei.'); return toast('Alle Sperren aufgehoben');
     case 'vpnSet': return N && N.vpnSettings();
     case 'usage': return N && N.openUsageAccess();
+    case 'appInfo': return N && N.openAppInfo();
     case 'clearLog': N && N.clearLog(); log = []; renderSettings(); renderLog(); return toast('Sperrlog geleert');
     case 'updCheck': return checkUpdate(true);
     case 'relaunch': return N && N.allowOverlay();
@@ -268,6 +273,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen findet FunkStille bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.3', art: 'data', t: 'Schalter repariert', p: 'Alle Schalter in den Einstellungen reagieren wieder – auch „Verbrauch pro App anzeigen“. Ist der Nutzungszugriff gesperrt, zeigt FunkStille jetzt, wie du ihn freigibst.'},
   {v: '1.2', art: 'nav', t: 'Neuer Aufbau', p: 'FunkStille sieht jetzt aus wie WetterWerk, Tourwerk und MuskelWerk: unten Apps, Sperrlog, Feedback und Einstellungen.'},
   {v: '1.2', art: 'ring', t: 'Ein ruhiger Start', p: 'Beim Öffnen zeichnet sich der Ring, der Punkt leuchtet auf und die Funkwellen verklingen.'},
   {v: '1.2', art: 'feedback', t: 'Feedback in Sekunden', p: 'Art, Bereich und Bewertung antippen, auf Wunsch ein Satz dazu – und über das Teilen-Menü verschicken.'},
@@ -421,6 +427,7 @@ window.onResume = () => {
   loadState(); renderHero(); renderList();
   if (view === 'set') renderSettings();
   if (view === 'log') renderLog();
+  if (cfg.usageOn && N && N.usageAllowed() && !Object.keys(usage).length) toast('Datenverbrauch wird geladen');
   refreshUsage();
   setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 800);
 };

@@ -1,6 +1,4 @@
-FunkStille 1.2
-- Neuer Aufbau wie WetterWerk, Tourwerk und MuskelWerk
-- Einführung und Neuigkeiten als Vollbild beim Öffnen
-- Untere Leiste: Apps, Sperrlog, Feedback, Einstellungen
-- Feedback mit Art, Bereich, Bewertung und Schnellauswahl
-- Update-Fenster mit Fortschritt und Neustart nach dem Update
+FunkStille 1.3
+- Schalter in den Einstellungen reagieren wieder (u. a. Verbrauch pro App)
+- Hilfe, falls Android den Nutzungszugriff sperrt
+- Filter „Mit Datenverbrauch“ schaltet den Verbrauch direkt ein
