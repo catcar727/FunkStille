@@ -2,6 +2,8 @@ package app.funkstille;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -24,6 +26,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -33,9 +37,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -46,6 +53,7 @@ public class MainActivity extends Activity {
     static class AppItem {
         String label, pkg;
         boolean hidden;
+        int uid;
     }
 
     private final List<AppItem> all = new ArrayList<>();
@@ -55,7 +63,11 @@ public class MainActivity extends Activity {
 
     private ListAdapter adapter;
     private BuddyView buddy;
-    private TextView bubble, banner, chipFilter, chipSys, chipOpen;
+    private TextView bubble, banner, chipFilter, chipSys, chipOpen, chipUsage, chipLog, chipFeedback;
+    private final Map<String, Integer> attempts = new HashMap<>();
+    private final Map<String, long[]> usage = new HashMap<>();
+    private int todayAttempts = 0;
+    private LinearLayout infoBox;
     private Switch master;
     private String query = "";
     private boolean onlyBlocked = false;
@@ -89,6 +101,61 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
         }
         Vpn.apply(this);
+        askOverlay();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshLog();
+        applyFilter();
+        updateBuddy(null);
+        loadUsage();
+    }
+
+    private void askOverlay() {
+        if (Settings.canDrawOverlays(this) || Store.overlayAsked(this)) return;
+        Store.setOverlayAsked(this);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Nach Updates automatisch öffnen?")
+                .setMessage("Damit sich FunkStille nach einem Update von selbst wieder öffnen kann, braucht die App die Erlaubnis „Über anderen Apps einblenden“.")
+                .setPositiveButton("Erlauben", (d, w) -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()))))
+                .setNegativeButton("Später", null)
+                .show();
+    }
+
+    private void refreshLog() {
+        attempts.clear();
+        todayAttempts = 0;
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        long midnight = c.getTimeInMillis();
+        for (String[] e : Store.readLog(this)) {
+            Integer n = attempts.get(e[1]);
+            attempts.put(e[1], n == null ? 1 : n + 1);
+            try { if (Long.parseLong(e[0]) >= midnight) todayAttempts++; } catch (Exception ignored) {}
+        }
+    }
+
+    private void loadUsage() {
+        if (!Store.usageOn(this) || !UsageHelper.allowed(this) || all.isEmpty()) return;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Map<String, long[]> m = new HashMap<>();
+                for (AppItem a : new ArrayList<>(all)) m.put(a.pkg, UsageHelper.last30Days(MainActivity.this, a.uid));
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        usage.clear();
+                        usage.putAll(m);
+                        adapter.notifyDataSetChanged();
+                    }
+                });
+            }
+        }).start();
     }
 
     // ---------------------------------------------------------------- UI
@@ -165,6 +232,8 @@ public class MainActivity extends Activity {
         bubble.setPadding(0, 0, 0, dp(10));
         root.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        buildInfo(root);
+
         // Update-Hinweis
         banner = new TextView(this);
         banner.setTextColor(BG);
@@ -205,16 +274,25 @@ public class MainActivity extends Activity {
         line.setBackgroundColor(LINE);
         root.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
-        // Chips
+        // Chips (scrollbar)
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(this);
         chips.setPadding(0, dp(12), 0, dp(6));
         chipFilter = chip("");
         chipSys = chip("");
         chipOpen = chip("");
+        chipUsage = chip("");
+        chipLog = chip("Sperrlog");
+        chipFeedback = chip("Feedback");
         chips.addView(chipFilter);
         chips.addView(chipSys);
         chips.addView(chipOpen);
-        root.addView(chips);
+        chips.addView(chipUsage);
+        chips.addView(chipLog);
+        chips.addView(chipFeedback);
+        hs.addView(chips);
+        root.addView(hs);
         chipFilter.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { onlyBlocked = !onlyBlocked; updateChips(); applyFilter(); }
         });
@@ -230,6 +308,24 @@ public class MainActivity extends Activity {
                 Store.setOpenAfter(MainActivity.this, !Store.openAfter(MainActivity.this));
                 updateChips();
             }
+        });
+        chipUsage.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !Store.usageOn(MainActivity.this);
+                Store.setUsageOn(MainActivity.this, on);
+                if (on && !UsageHelper.allowed(MainActivity.this)) {
+                    Toast.makeText(MainActivity.this, "Bitte „Nutzungszugriff“ für FunkStille erlauben.", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                }
+                updateChips();
+                if (on) loadUsage(); else adapter.notifyDataSetChanged();
+            }
+        });
+        chipLog.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showLog(); }
+        });
+        chipFeedback.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showFeedback(); }
         });
         updateChips();
 
@@ -251,6 +347,10 @@ public class MainActivity extends Activity {
         chipFilter.setTextColor(onlyBlocked ? FG : DIM);
         chipSys.setTextColor(Store.showSystem(this) ? FG : DIM);
         chipOpen.setTextColor(Store.openAfter(this) ? FG : DIM);
+        chipUsage.setText(Store.usageOn(this) ? "Verbrauch: an" : "Verbrauch: aus");
+        chipUsage.setTextColor(Store.usageOn(this) ? FG : DIM);
+        chipLog.setTextColor(FG);
+        chipFeedback.setTextColor(FG);
     }
 
     private void updateBuddy(String override) {
@@ -263,7 +363,8 @@ public class MainActivity extends Activity {
             bubble.setText("Noch nichts gesperrt. Schalte rechts eine App aus.");
         } else {
             buddy.setMood(BuddyView.HAPPY);
-            bubble.setText(n + (n == 1 ? " App ist" : " Apps sind") + " in Funkstille. Ruhe.");
+            bubble.setText(n + (n == 1 ? " App ist" : " Apps sind") + " in Funkstille."
+                    + (todayAttempts > 0 ? " Heute " + todayAttempts + " Versuche abgefangen." : " Ruhe."));
         }
         if (override != null) bubble.setText(override);
     }
@@ -283,6 +384,7 @@ public class MainActivity extends Activity {
                     AppItem a = new AppItem();
                     a.label = String.valueOf(pm.getApplicationLabel(ai));
                     a.pkg = ai.packageName;
+                    a.uid = ai.uid;
                     a.hidden = sys || !launch;
                     l.add(a);
                 }
@@ -292,6 +394,7 @@ public class MainActivity extends Activity {
                         all.clear();
                         all.addAll(l);
                         applyFilter();
+                        loadUsage();
                     }
                 });
             }
@@ -433,6 +536,276 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // ---------------------------------------------------------------- Info-Karten
+
+    private void buildInfo(LinearLayout root) {
+        infoBox = new LinearLayout(this);
+        infoBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = new TextView(this);
+        t.setText("Info");
+        t.setTextColor(DIM);
+        t.setTextSize(12);
+        head.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView x = new TextView(this);
+        x.setText("ausblenden");
+        x.setTextColor(DIM);
+        x.setTextSize(12);
+        x.setPadding(dp(8), dp(4), 0, dp(4));
+        x.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { infoBox.setVisibility(View.GONE); }
+        });
+        head.addView(x);
+        infoBox.addView(head);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.72f);
+        row.addView(card(w, "Neu in " + version, "Sperrlog zeigt, welche gesperrte App ins Netz wollte. Verbrauch pro App (WLAN/Mobil, 30 Tage). Nach Updates öffnet sich FunkStille von selbst. Feedback-Bereich mit Vorauswahl."));
+        row.addView(card(w, "Was kann FunkStille?", "Sperrt einzelnen Apps WLAN und Mobilfunk gleichzeitig. Alle anderen Apps laufen normal weiter. Es werden keine Daten ausgeleitet."));
+        row.addView(card(w, "So geht’s", "Schalter rechts = gesperrt. Tipp auf den App-Namen öffnet die App. Systemapps sind versteckt – der Chip „System“ blendet sie ein."));
+        row.addView(card(w, "Funki & Kachel", "Funki zeigt, wie ruhig dein Handy ist. Die Kachel in den Schnelleinstellungen pausiert und aktiviert alle Sperren mit einem Tipp."));
+        hs.addView(row);
+        infoBox.addView(hs);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(4);
+        root.addView(infoBox, lp);
+    }
+
+    private View card(int width, String title, String text) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(14));
+        g.setStroke(dp(1), 0xFF2E2E2E);
+        c.setBackground(g);
+        TextView a = new TextView(this);
+        a.setText(title);
+        a.setTextColor(FG);
+        a.setTextSize(15);
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(DIM);
+        b.setTextSize(13);
+        b.setPadding(0, dp(4), 0, 0);
+        c.addView(a);
+        c.addView(b);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(dp(10));
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    // ---------------------------------------------------------------- Dialoge
+
+    private Dialog sheet(View content) {
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFF0E0E0E);
+        g.setCornerRadius(dp(18));
+        g.setStroke(dp(1), 0xFF2A2A2A);
+        content.setBackground(g);
+        d.setContentView(content);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            d.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.92f), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        return d;
+    }
+
+    private TextView heading(String t) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextColor(FG);
+        v.setTextSize(20);
+        v.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        v.setPadding(0, 0, 0, dp(10));
+        return v;
+    }
+
+    private String labelOf(String pkg) {
+        for (AppItem a : all) if (a.pkg.equals(pkg)) return a.label;
+        return pkg.equals("?") ? "Unbekannte App" : pkg;
+    }
+
+    private void showLog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(14));
+        box.addView(heading("Sperrlog"));
+        List<String[]> log = Store.readLog(this);
+        StringBuilder sb = new StringBuilder();
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd.MM. HH:mm:ss", Locale.GERMANY);
+        for (int i = log.size() - 1; i >= 0 && i > log.size() - 101; i--) {
+            String[] e = log.get(i);
+            try {
+                sb.append(f.format(new java.util.Date(Long.parseLong(e[0])))).append("  ")
+                        .append(labelOf(e[1])).append("\n      → ").append(e[2]).append("\n");
+            } catch (Exception ignored) {}
+        }
+        TextView t = new TextView(this);
+        t.setTextColor(sb.length() == 0 ? DIM : FG);
+        t.setTextSize(12);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setText(sb.length() == 0 ? "Noch nichts abgefangen. Sobald eine gesperrte App ins Netz will, steht es hier." : sb.toString());
+        ScrollView sv = new ScrollView(this);
+        sv.addView(t);
+        box.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)));
+        LinearLayout btns = new LinearLayout(this);
+        btns.setPadding(0, dp(12), 0, 0);
+        TextView clear = chip("Leeren");
+        TextView close = chip("Schließen");
+        btns.addView(clear);
+        btns.addView(close);
+        box.addView(btns);
+        final Dialog d = sheet(box);
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Store.clearLog(MainActivity.this);
+                refreshLog();
+                applyFilter();
+                updateBuddy(null);
+                d.dismiss();
+            }
+        });
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        d.show();
+    }
+
+    private static final String[][] FEEDBACK = {
+            {"Sperre wirkt nicht", "Fehler", "Welche App? Was passiert genau (WLAN, Mobilfunk, beides)?"},
+            {"App hängt / stürzt ab", "Fehler", "Was hast du gerade getan? Passiert es immer?"},
+            {"Update / Installation", "Fehler", "Was ist beim Update passiert?"},
+            {"Akku / Benachrichtigung", "Frage", "Was stört dich daran?"},
+            {"Neue Funktion wünschen", "Wunsch", "Was soll FunkStille zusätzlich können?"},
+            {"Design / Funki", "Wunsch", "Was soll anders aussehen oder sich anders verhalten?"},
+            {"Lob / Sonstiges", "Sonstiges", "Was möchtest du loswerden?"}
+    };
+    private int fbChoice = 0;
+
+    private void showFeedback() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(14));
+        box.addView(heading("Feedback"));
+        TextView hint = new TextView(this);
+        hint.setTextColor(DIM);
+        hint.setTextSize(13);
+        hint.setPadding(0, 0, 0, dp(8));
+        hint.setText("Worum geht es?");
+        box.addView(hint);
+
+        final EditText msg = new EditText(this);
+        final TextView[] opts = new TextView[FEEDBACK.length];
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < FEEDBACK.length; i++) {
+            final int idx = i;
+            TextView o = new TextView(this);
+            o.setText(FEEDBACK[i][0]);
+            o.setTextSize(15);
+            o.setPadding(dp(12), dp(9), dp(12), dp(9));
+            o.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    fbChoice = idx;
+                    for (int k = 0; k < opts.length; k++) {
+                        opts[k].setTextColor(k == idx ? FG : DIM);
+                        opts[k].setText((k == idx ? "●  " : "○  ") + FEEDBACK[k][0]);
+                    }
+                    msg.setHint(FEEDBACK[idx][2]);
+                }
+            });
+            opts[i] = o;
+            wrap.addView(o);
+        }
+        box.addView(wrap);
+
+        msg.setTextColor(FG);
+        msg.setHintTextColor(0xFF555555);
+        msg.setTextSize(15);
+        msg.setMinLines(3);
+        msg.setGravity(Gravity.TOP);
+        GradientDrawable mg = new GradientDrawable();
+        mg.setCornerRadius(dp(10));
+        mg.setStroke(dp(1), 0xFF2E2E2E);
+        msg.setBackground(mg);
+        msg.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = dp(8);
+        box.addView(msg, mlp);
+
+        final TextView info = new TextView(this);
+        info.setTextSize(13);
+        info.setTag(Boolean.TRUE);
+        info.setPadding(0, dp(10), 0, dp(4));
+        info.setTextColor(FG);
+        info.setText("☑  Geräteinfo anhängen (Version, Android, Gerät)");
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean on = !Boolean.TRUE.equals(info.getTag());
+                info.setTag(on);
+                info.setText((on ? "☑" : "☐") + "  Geräteinfo anhängen (Version, Android, Gerät)");
+                info.setTextColor(on ? FG : DIM);
+            }
+        });
+        box.addView(info);
+
+        LinearLayout btns = new LinearLayout(this);
+        btns.setPadding(0, dp(10), 0, 0);
+        TextView send = chip("Als Issue senden");
+        TextView share = chip("Teilen");
+        TextView close = chip("Schließen");
+        btns.addView(send);
+        btns.addView(share);
+        btns.addView(close);
+        box.addView(btns);
+
+        final Dialog d = sheet(box);
+        fbChoice = 0;
+        opts[0].performClick();
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String text = feedbackText(msg.getText().toString(), Boolean.TRUE.equals(info.getTag()));
+                String title = "[" + FEEDBACK[fbChoice][1] + "] " + FEEDBACK[fbChoice][0];
+                Uri u = Uri.parse("https://github.com/catcar727/FunkStille/issues/new?title=" + Uri.encode(title) + "&body=" + Uri.encode(text));
+                startActivity(new Intent(Intent.ACTION_VIEW, u));
+                d.dismiss();
+            }
+        });
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_SUBJECT, "FunkStille Feedback: " + FEEDBACK[fbChoice][0]);
+                i.putExtra(Intent.EXTRA_TEXT, feedbackText(msg.getText().toString(), Boolean.TRUE.equals(info.getTag())));
+                startActivity(Intent.createChooser(i, "Feedback teilen"));
+                d.dismiss();
+            }
+        });
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        d.show();
+    }
+
+    private String feedbackText(String msg, boolean withInfo) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Kategorie: ").append(FEEDBACK[fbChoice][0]).append("\n\n");
+        sb.append(msg.trim().isEmpty() ? "(keine Beschreibung)" : msg.trim()).append("\n");
+        if (withInfo) {
+            sb.append("\n---\nFunkStille ").append(version)
+                    .append("\nAndroid ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")")
+                    .append("\nGerät: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+                    .append("\nGesperrte Apps: ").append(Store.blocked(this).size())
+                    .append(", Sperre ").append(Store.master(this) ? "aktiv" : "pausiert");
+        }
+        return sb.toString();
+    }
+
     // ---------------------------------------------------------------- Liste
 
     private class ListAdapter extends BaseAdapter {
@@ -472,7 +845,17 @@ public class MainActivity extends Activity {
             }
             final AppItem a = shown.get(pos);
             hd.name.setText(a.label);
-            hd.pkg.setText(a.pkg);
+            StringBuilder sub = new StringBuilder();
+            long[] u = usage.get(a.pkg);
+            if (Store.usageOn(MainActivity.this) && u != null) {
+                sub.append("WLAN ").append(UsageHelper.fmt(u[0])).append(" · Mobil ").append(UsageHelper.fmt(u[1]));
+            }
+            Integer at = attempts.get(a.pkg);
+            if (at != null && Store.blocked(MainActivity.this).contains(a.pkg)) {
+                if (sub.length() > 0) sub.append(" · ");
+                sub.append(at).append(at == 1 ? " Versuch abgefangen" : " Versuche abgefangen");
+            }
+            hd.pkg.setText(sub.length() > 0 ? sub.toString() : a.pkg);
             hd.sw.setOnCheckedChangeListener(null);
             hd.sw.setChecked(Store.blocked(MainActivity.this).contains(a.pkg));
             hd.sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
