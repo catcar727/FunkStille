@@ -3,13 +3,13 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.3';
+const VER = N ? N.version() : '1.4';
 const UPD_REPO = 'catcar727/FunkStille';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('fs_' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const cfg = Object.assign({openAfter: true, showSystem: false, usageOn: false, autoUpdate: true, bubble: true}, LS.get('cfg', {}));
+const cfg = Object.assign({sort: 'name', openAfter: true, showSystem: false, usageOn: false, autoUpdate: true, bubble: true}, LS.get('cfg', {}));
 const saveCfg = () => LS.set('cfg', cfg);
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2400); }
@@ -82,15 +82,24 @@ function renderList() {
     if (q && !a.l.toLowerCase().includes(q) && !a.p.toLowerCase().includes(q)) return false;
     return true;
   });
-  if (filter === 'data') rows.sort((x, y) => (usage[y.p][0] + usage[y.p][1]) - (usage[x.p][0] + usage[x.p][1]));
+  const useSort = cfg.usageOn ? (filter === 'data' && cfg.sort === 'name' ? 'total' : cfg.sort) : 'name';
+  const val = a => { const u = usage[a.p]; if (!u) return -1; return useSort === 'wifi' ? u[0] : useSort === 'mobile' ? u[1] : u[0] + u[1]; };
+  if (useSort !== 'name') rows.sort((x, y) => val(y) - val(x) || x.l.localeCompare(y.l, 'de', {sensitivity: 'base'}));
+  $('#sortRow').hidden = !cfg.usageOn;
+  $$('#sorts .chip').forEach(c => c.classList.toggle('on', c.dataset.s === useSort));
   if (!rows.length) {
+    $('#sortRow').hidden = !cfg.usageOn;
     $('#list').innerHTML = '<div class="empty">' + (filter === 'blk' ? 'Noch keine App gesperrt.' : filter === 'data' ? (cfg.usageOn ? 'Noch keine Verbrauchsdaten.' : 'Datenverbrauch ist in den Einstellungen ausgeschaltet.') : 'Keine App gefunden.') + '</div>';
     return;
   }
   $('#list').innerHTML = rows.map(a => {
     const b = blocked.has(a.p), u = cfg.usageOn && usage[a.p];
     const sub = [];
-    if (u) sub.push('WLAN ' + fmtB(u[0]) + ' · Mobil ' + fmtB(u[1]));
+    if (u) {
+      const w = 'WLAN ' + fmtB(u[0]), m = 'Mobil ' + fmtB(u[1]), t = 'Σ ' + fmtB(u[0] + u[1]);
+      const hi = useSort === 'wifi' ? 0 : useSort === 'mobile' ? 1 : useSort === 'total' ? 2 : -1;
+      sub.push([w, m, t].map((x, i) => i === hi ? '<i>' + x + '</i>' : x).join(' · '));
+    }
     if (b && at[a.p]) sub.push('<b>' + at[a.p] + (at[a.p] === 1 ? ' Versuch' : ' Versuche') + ' abgefangen</b>');
     return `<div class="app${b ? ' blk' : ''}" data-p="${esc(a.p)}"><div class="l" data-open="1"><div class="n">${esc(a.l)}</div><div class="p">${sub.length ? sub.join(' · ') : esc(a.p)}</div></div>` +
       `<label class="sw"><input type="checkbox" ${b ? 'checked' : ''}><span></span></label></div>`;
@@ -129,6 +138,11 @@ window.onVpn = ok => {
   else { renderList(); renderHero(''); }
   pendingOpen = null; renderSettings();
 };
+$('#sorts').addEventListener('click', e => {
+  const c = e.target.closest('[data-s]'); if (!c) return;
+  cfg.sort = c.dataset.s; saveCfg(); refreshUsage(); renderList();
+  $('#list').scrollIntoView && document.querySelector('#v-apps').scrollTo({top: $('#search').offsetTop - 80, behavior: 'smooth'});
+});
 $('#search').addEventListener('input', e => { query = e.target.value.trim(); renderList(); });
 $('#filters').addEventListener('click', e => {
   const c = e.target.closest('[data-f]'); if (!c) return;
@@ -273,6 +287,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen findet FunkStille bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.4', art: 'data', t: 'Nach Verbrauch sortieren', p: 'Ist der Datenverbrauch an, sortierst du die App-Liste nach Name, Gesamt, WLAN oder Mobil – die größten Datenfresser stehen oben.'},
   {v: '1.3', art: 'data', t: 'Schalter repariert', p: 'Alle Schalter in den Einstellungen reagieren wieder – auch „Verbrauch pro App anzeigen“. Ist der Nutzungszugriff gesperrt, zeigt FunkStille jetzt, wie du ihn freigibst.'},
   {v: '1.2', art: 'nav', t: 'Neuer Aufbau', p: 'FunkStille sieht jetzt aus wie WetterWerk, Tourwerk und MuskelWerk: unten Apps, Sperrlog, Feedback und Einstellungen.'},
   {v: '1.2', art: 'ring', t: 'Ein ruhiger Start', p: 'Beim Öffnen zeichnet sich der Ring, der Punkt leuchtet auf und die Funkwellen verklingen.'},

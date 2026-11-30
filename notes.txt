@@ -1,4 +1,3 @@
-FunkStille 1.3
-- Schalter in den Einstellungen reagieren wieder (u. a. Verbrauch pro App)
-- Hilfe, falls Android den Nutzungszugriff sperrt
-- Filter „Mit Datenverbrauch“ schaltet den Verbrauch direkt ein
+FunkStille 1.4
+- App-Liste nach Verbrauch sortieren: Name, Gesamt, WLAN oder Mobil
+- Gesamtverbrauch pro App wird mit angezeigt

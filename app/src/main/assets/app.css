@@ -187,3 +187,9 @@ nav .badge{position:absolute;top:0;left:calc(50% + 22px);width:6px;height:6px;bo
 .slide.vis .art .pulse{animation:pulse 1.8s ease-in-out infinite}
 .slide.vis .art .wave{animation:spWave 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes drift{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
+
+/* 1.4 Sortierung */
+.sortrow{display:flex;align-items:center;gap:12px;margin:6px 0 8px;font-size:12px}
+.sortrow[hidden]{display:none}
+.sortrow .chip{padding:5px 12px;font-size:12px}
+.app .p i{font-style:normal;color:var(--tx2)}
