@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.4';
+const VER = N ? N.version() : '1.5';
 const UPD_REPO = 'catcar727/FunkStille';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -22,10 +22,18 @@ function loadState() {
   master = N ? N.master() : true;
   try { log = JSON.parse(N ? N.log() : '[]'); } catch (e) { log = []; }
 }
+/* App-Liste: sofort aus dem Zwischenspeicher zeigen, im Hintergrund frisch laden */
+const collator = new Intl.Collator('de', {sensitivity: 'base'});
+function setApps(list) { apps = list || []; apps.sort((a, b) => collator.compare(a.l, b.l)); }
 function loadApps() {
-  try { apps = JSON.parse(N ? N.apps() : '[]'); } catch (e) { apps = []; }
-  apps.sort((a, b) => a.l.localeCompare(b.l, 'de', {sensitivity: 'base'}));
+  setApps(LS.get('appCache', []));
+  if (N) N.loadApps(); else setApps([]);
 }
+window.onApps = list => {
+  setApps(list);
+  try { localStorage.setItem('fs_appCache', JSON.stringify(list)); } catch (e) {}
+  renderList(); if (view === 'log') renderLog();
+};
 const label = p => (apps.find(a => a.p === p) || {}).l || (p === '?' ? 'Unbekannte App' : p);
 const fmtB = b => b < 1048576 ? Math.round(b / 1024) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : (b / 1073741824).toFixed(2).replace('.', ',') + ' GB';
 const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -84,7 +92,7 @@ function renderList() {
   });
   const useSort = cfg.usageOn ? (filter === 'data' && cfg.sort === 'name' ? 'total' : cfg.sort) : 'name';
   const val = a => { const u = usage[a.p]; if (!u) return -1; return useSort === 'wifi' ? u[0] : useSort === 'mobile' ? u[1] : u[0] + u[1]; };
-  if (useSort !== 'name') rows.sort((x, y) => val(y) - val(x) || x.l.localeCompare(y.l, 'de', {sensitivity: 'base'}));
+  if (useSort !== 'name') rows.sort((x, y) => val(y) - val(x) || collator.compare(x.l, y.l));
   $('#sortRow').hidden = !cfg.usageOn;
   $$('#sorts .chip').forEach(c => c.classList.toggle('on', c.dataset.s === useSort));
   if (!rows.length) {
@@ -92,7 +100,7 @@ function renderList() {
     $('#list').innerHTML = '<div class="empty">' + (filter === 'blk' ? 'Noch keine App gesperrt.' : filter === 'data' ? (cfg.usageOn ? 'Noch keine Verbrauchsdaten.' : 'Datenverbrauch ist in den Einstellungen ausgeschaltet.') : 'Keine App gefunden.') + '</div>';
     return;
   }
-  $('#list').innerHTML = rows.map(a => {
+  const html = rows.map(a => {
     const b = blocked.has(a.p), u = cfg.usageOn && usage[a.p];
     const sub = [];
     if (u) {
@@ -104,6 +112,7 @@ function renderList() {
     return `<div class="app${b ? ' blk' : ''}" data-p="${esc(a.p)}"><div class="l" data-open="1"><div class="n">${esc(a.l)}</div><div class="p">${sub.length ? sub.join(' · ') : esc(a.p)}</div></div>` +
       `<label class="sw"><input type="checkbox" ${b ? 'checked' : ''}><span></span></label></div>`;
   }).join('');
+  $('#list').innerHTML = html;
 }
 $('#list').addEventListener('click', e => {
   const row = e.target.closest('.app'); if (!row) return;
@@ -140,7 +149,7 @@ window.onVpn = ok => {
 };
 $('#sorts').addEventListener('click', e => {
   const c = e.target.closest('[data-s]'); if (!c) return;
-  cfg.sort = c.dataset.s; saveCfg(); refreshUsage(); renderList();
+  cfg.sort = c.dataset.s; saveCfg(); renderList();
   $('#list').scrollIntoView && document.querySelector('#v-apps').scrollTo({top: $('#search').offsetTop - 80, behavior: 'smooth'});
 });
 $('#search').addEventListener('input', e => { query = e.target.value.trim(); renderList(); });
@@ -160,12 +169,15 @@ function setMaster(on) {
 $('#masterBtn').addEventListener('click', () => setMaster(!master));
 
 /* ---------- Datenverbrauch ---------- */
-function refreshUsage() {
+let usageAt = 0;
+function refreshUsage(force) {
   if (!N || !cfg.usageOn) return;
+  if (!force && Date.now() - usageAt < 60000) return;
   if (!N.usageAllowed()) return;
+  usageAt = Date.now();
   N.loadUsage();
 }
-window.onUsage = m => { usage = m || {}; renderList(); };
+window.onUsage = m => { usage = m || {}; LS.set('usageCache', usage); renderList(); };
 
 /* ---------- Sperrlog ---------- */
 function renderLog() {
@@ -233,7 +245,7 @@ $('#settings').addEventListener('change', e => {
   const v = e.target.checked;
   if (k === 'master') return setMaster(v);
   cfg[k] = v; saveCfg();
-  if (k === 'usageOn' && v) { if (N && !N.usageAllowed()) { toast('Bitte „Nutzungszugriff“ für FunkStille erlauben'); N.openUsageAccess(); } else refreshUsage(); }
+  if (k === 'usageOn' && v) { if (N && !N.usageAllowed()) { toast('Bitte „Nutzungszugriff“ für FunkStille erlauben'); N.openUsageAccess(); } else refreshUsage(true); }
   if (k === 'usageOn' && !v) usage = {};
   renderSettings(); renderList();
 });
@@ -287,6 +299,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen findet FunkStille bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.5', art: 'update', t: 'Startet deutlich schneller', p: 'Die App-Liste lädt jetzt im Hintergrund und erscheint sofort aus dem Zwischenspeicher. Der Datenverbrauch wird mit zwei statt hunderten Abfragen ermittelt, der Start ist kürzer.'},
   {v: '1.4', art: 'data', t: 'Nach Verbrauch sortieren', p: 'Ist der Datenverbrauch an, sortierst du die App-Liste nach Name, Gesamt, WLAN oder Mobil – die größten Datenfresser stehen oben.'},
   {v: '1.3', art: 'data', t: 'Schalter repariert', p: 'Alle Schalter in den Einstellungen reagieren wieder – auch „Verbrauch pro App anzeigen“. Ist der Nutzungszugriff gesperrt, zeigt FunkStille jetzt, wie du ihn freigibst.'},
   {v: '1.2', art: 'nav', t: 'Neuer Aufbau', p: 'FunkStille sieht jetzt aus wie WetterWerk, Tourwerk und MuskelWerk: unten Apps, Sperrlog, Feedback und Einstellungen.'},
@@ -448,11 +461,12 @@ window.onResume = () => {
 };
 
 /* ---------- Start ---------- */
-loadState(); loadApps(); renderHero(''); renderList(); refreshUsage();
+loadState(); if (cfg.usageOn) usage = LS.get('usageCache', {}); loadApps(); renderHero(''); renderList();
+setTimeout(() => refreshUsage(true), 1200);
 (() => {
   const sp = $('#splash'); if (!sp) return;
-  const hide = () => { sp.classList.add('out'); setTimeout(() => { sp.remove(); maybeShowNews(); }, 480); };
-  setTimeout(hide, 2100);
+  const hide = () => { sp.classList.add('out'); setTimeout(() => { sp.remove(); maybeShowNews(); }, 300); };
+  setTimeout(hide, 1150);
   sp.addEventListener('click', hide, {once: true});
 })();
 setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 2600);

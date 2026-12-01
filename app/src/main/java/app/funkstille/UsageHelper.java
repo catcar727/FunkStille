@@ -35,6 +35,34 @@ final class UsageHelper {
         return r;
     }
 
+    /** Verbrauch der letzten 30 Tage für alle Apps auf einmal: uid -> [WLAN, Mobil]. */
+    @SuppressWarnings("deprecation")
+    static java.util.Map<Integer, long[]> summary(Context c) {
+        java.util.Map<Integer, long[]> m = new java.util.HashMap<>();
+        try {
+            NetworkStatsManager nsm = (NetworkStatsManager) c.getSystemService(Context.NETWORK_STATS_SERVICE);
+            long end = System.currentTimeMillis();
+            long start = end - 30L * 24 * 3600 * 1000;
+            int[] types = {ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE};
+            for (int t = 0; t < 2; t++) {
+                try {
+                    NetworkStats ns = nsm.querySummary(types[t], null, start, end);
+                    NetworkStats.Bucket b = new NetworkStats.Bucket();
+                    while (ns.hasNextBucket()) {
+                        ns.getNextBucket(b);
+                        long[] v = m.get(b.getUid());
+                        if (v == null) { v = new long[2]; m.put(b.getUid(), v); }
+                        v[t] += b.getRxBytes() + b.getTxBytes();
+                    }
+                    ns.close();
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return m;
+    }
+
     private static long sum(NetworkStats ns) {
         long t = 0;
         NetworkStats.Bucket b = new NetworkStats.Bucket();

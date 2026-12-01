@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
                         @Override public void onBackInvoked() { handleBack(); }
                     });
         }
-        Vpn.apply(this);
+        new Thread(() -> Vpn.apply(getApplicationContext())).start();
     }
 
     private void pushInsets(WindowInsets ins) {
@@ -167,25 +167,31 @@ public class MainActivity extends Activity {
             return v;
         }
 
-        @JavascriptInterface public String apps() {
-            JSONArray a = new JSONArray();
-            PackageManager pm = getPackageManager();
-            for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
-                if (ai.packageName.equals(getPackageName())) continue;
-                try {
+        /** App-Liste im Hintergrund laden, Ergebnis kommt über onApps(). */
+        @JavascriptInterface public void loadApps() {
+            new Thread(() -> {
+                JSONArray a = new JSONArray();
+                PackageManager pm = getPackageManager();
+                java.util.HashSet<String> launchable = new java.util.HashSet<>();
+                Intent li = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(li, 0)) launchable.add(ri.activityInfo.packageName);
+                for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
+                    if (ai.packageName.equals(getPackageName())) continue;
+                    boolean launch = launchable.contains(ai.packageName);
                     boolean sys = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0
                             && (ai.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;
-                    boolean launch = pm.getLaunchIntentForPackage(ai.packageName) != null;
-                    JSONObject o = new JSONObject();
-                    o.put("l", String.valueOf(pm.getApplicationLabel(ai)));
-                    o.put("p", ai.packageName);
-                    o.put("s", sys || !launch);
-                    o.put("o", launch);
-                    a.put(o);
-                } catch (Exception ignored) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("l", String.valueOf(ai.loadLabel(pm)));
+                        o.put("p", ai.packageName);
+                        o.put("s", sys || !launch);
+                        o.put("o", launch);
+                        a.put(o);
+                    } catch (Exception ignored) {
+                    }
                 }
-            }
-            return a.toString();
+                js("window.onApps&&onApps(" + a + ")");
+            }, "fs-apps").start();
         }
 
         @JavascriptInterface public String blocked() {
@@ -257,15 +263,18 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void loadUsage() {
             new Thread(() -> {
+                java.util.Map<Integer, long[]> byUid = UsageHelper.summary(MainActivity.this);
                 JSONObject o = new JSONObject();
                 PackageManager pm = getPackageManager();
-                for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
-                    long[] u = UsageHelper.last30Days(MainActivity.this, ai.uid);
-                    if (u[0] + u[1] == 0) continue;
-                    try { o.put(ai.packageName, new JSONArray().put(u[0]).put(u[1])); } catch (Exception ignored) {}
+                for (java.util.Map.Entry<Integer, long[]> e : byUid.entrySet()) {
+                    String[] pkgs = pm.getPackagesForUid(e.getKey());
+                    if (pkgs == null) continue;
+                    for (String p : pkgs) {
+                        try { o.put(p, new JSONArray().put(e.getValue()[0]).put(e.getValue()[1])); } catch (Exception ignored) {}
+                    }
                 }
                 js("window.onUsage&&onUsage(" + o + ")");
-            }).start();
+            }, "fs-usage").start();
         }
 
         @JavascriptInterface public boolean canOverlay() { return Settings.canDrawOverlays(MainActivity.this); }

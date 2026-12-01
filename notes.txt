@@ -1,3 +1,4 @@
-FunkStille 1.4
-- App-Liste nach Verbrauch sortieren: Name, Gesamt, WLAN oder Mobil
-- Gesamtverbrauch pro App wird mit angezeigt
+FunkStille 1.5
+- Deutlich schnellerer Start: App-Liste lädt im Hintergrund und erscheint sofort aus dem Zwischenspeicher
+- Datenverbrauch mit zwei statt hunderten Systemabfragen
+- Kürzere Startanimation
