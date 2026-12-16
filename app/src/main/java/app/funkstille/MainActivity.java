@@ -140,6 +140,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == REQ_VPN) {
             if (res == RESULT_OK) Vpn.apply(this);
+            FunkWidget.refresh(this);
             js("window.onVpn&&onVpn(" + (res == RESULT_OK) + ")");
         }
     }
@@ -221,7 +222,31 @@ public class MainActivity extends Activity {
                 return "vpn";
             }
             Vpn.apply(MainActivity.this);
+            FunkWidget.refresh(MainActivity.this);
             return "ok";
+        }
+
+        @JavascriptInterface public String favs() {
+            return new JSONArray(Store.favs(MainActivity.this)).toString();
+        }
+
+        @JavascriptInterface public void setFav(String pkg, boolean on) {
+            Set<String> s = Store.favs(MainActivity.this);
+            if (on) s.add(pkg); else s.remove(pkg);
+            Store.setFavs(MainActivity.this, s);
+            FunkWidget.refresh(MainActivity.this);
+        }
+
+        @JavascriptInterface public int widgetCount() {
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
+            int[] ids = m.getAppWidgetIds(new android.content.ComponentName(MainActivity.this, FunkWidget.class));
+            return ids == null ? 0 : ids.length;
+        }
+
+        @JavascriptInterface public boolean pinWidget() {
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
+            if (!m.isRequestPinAppWidgetSupported()) return false;
+            return m.requestPinAppWidget(new android.content.ComponentName(MainActivity.this, FunkWidget.class), null, null);
         }
 
         @JavascriptInterface public boolean openApp(String pkg) {

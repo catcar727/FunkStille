@@ -13,6 +13,7 @@ public class FunkTile extends TileService {
     public void onClick() {
         Store.setMaster(this, !Store.master(this));
         Vpn.apply(this);
+        FunkWidget.refresh(this);
         update();
     }
 

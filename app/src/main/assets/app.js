@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.5';
+const VER = N ? N.version() : '1.6';
 const UPD_REPO = 'catcar727/FunkStille';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -16,10 +16,11 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('s
 $$('.vlabel').forEach(e => e.textContent = VER);
 
 /* ---------- Zustand ---------- */
-let apps = [], blocked = new Set(), master = true, usage = {}, log = [], filter = 'all', query = '';
+let favs = new Set(), apps = [], blocked = new Set(), master = true, usage = {}, log = [], filter = 'all', query = '';
 function loadState() {
   try { blocked = new Set(JSON.parse(N ? N.blocked() : '[]')); } catch (e) {}
   master = N ? N.master() : true;
+  try { favs = new Set(JSON.parse(N && N.favs ? N.favs() : '[]')); } catch (e) {}
   try { log = JSON.parse(N ? N.log() : '[]'); } catch (e) { log = []; }
 }
 /* App-Liste: sofort aus dem Zwischenspeicher zeigen, im Hintergrund frisch laden */
@@ -78,12 +79,14 @@ $('#funki').addEventListener('click', () => {
 });
 
 /* ---------- App-Liste ---------- */
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
 function renderList() {
   const at = attempts();
   const q = query.toLowerCase();
   const rows = apps.filter(a => {
     const b = blocked.has(a.p);
     if (a.s && !cfg.showSystem && !b) return false;
+    if (filter === 'fav' && !favs.has(a.p)) return false;
     if (filter === 'blk' && !b) return false;
     if (filter === 'free' && b) return false;
     if (filter === 'data' && !usage[a.p]) return false;
@@ -97,7 +100,7 @@ function renderList() {
   $$('#sorts .chip').forEach(c => c.classList.toggle('on', c.dataset.s === useSort));
   if (!rows.length) {
     $('#sortRow').hidden = !cfg.usageOn;
-    $('#list').innerHTML = '<div class="empty">' + (filter === 'blk' ? 'Noch keine App gesperrt.' : filter === 'data' ? (cfg.usageOn ? 'Noch keine Verbrauchsdaten.' : 'Datenverbrauch ist in den Einstellungen ausgeschaltet.') : 'Keine App gefunden.') + '</div>';
+    $('#list').innerHTML = '<div class="empty">' + (filter === 'fav' ? 'Noch keine Favoriten.<br>Tipp auf den Stern neben einer App – Favoriten erscheinen im Widget.' : filter === 'blk' ? 'Noch keine App gesperrt.' : filter === 'data' ? (cfg.usageOn ? 'Noch keine Verbrauchsdaten.' : 'Datenverbrauch ist in den Einstellungen ausgeschaltet.') : 'Keine App gefunden.') + '</div>';
     return;
   }
   const html = rows.map(a => {
@@ -110,12 +113,21 @@ function renderList() {
     }
     if (b && at[a.p]) sub.push('<b>' + at[a.p] + (at[a.p] === 1 ? ' Versuch' : ' Versuche') + ' abgefangen</b>');
     return `<div class="app${b ? ' blk' : ''}" data-p="${esc(a.p)}"><div class="l" data-open="1"><div class="n">${esc(a.l)}</div><div class="p">${sub.length ? sub.join(' · ') : esc(a.p)}</div></div>` +
+      `<button class="star${favs.has(a.p) ? ' on' : ''}" data-star="1" aria-label="Favorit">${STAR}</button>` +
       `<label class="sw"><input type="checkbox" ${b ? 'checked' : ''}><span></span></label></div>`;
   }).join('');
   $('#list').innerHTML = html;
 }
 $('#list').addEventListener('click', e => {
   const row = e.target.closest('.app'); if (!row) return;
+  if (e.target.closest('[data-star]')) {
+    const p = row.dataset.p, on = !favs.has(p);
+    if (on) favs.add(p); else favs.delete(p);
+    N && N.setFav && N.setFav(p, on);
+    e.target.closest('[data-star]').classList.toggle('on', on);
+    if (filter === 'fav') renderList();
+    return toast(on ? label(p) + ' ist jetzt Favorit' + (N && N.widgetCount && !N.widgetCount() ? ' – Widget unter Einstellungen' : '') : label(p) + ' ist kein Favorit mehr');
+  }
   if (e.target.closest('[data-open]')) openApp(row.dataset.p);
 });
 $('#list').addEventListener('change', e => {
@@ -220,6 +232,10 @@ function renderSettings() {
   h += row('Systemapps anzeigen', 'Standardmäßig ausgeblendet, damit nichts Wichtiges versehentlich gesperrt wird', sw('showSystem', cfg.showSystem));
   h += row('Alle Sperren aufheben', 'Gibt alle Apps wieder frei', '<button class="btn" data-act="unblockAll">Aufheben</button>');
   h += row('VPN-Einstellungen', 'Für „Durchgehend aktives VPN“ – dann sperrt FunkStille auch direkt nach dem Hochfahren', '<button class="btn" data-act="vpnSet">Öffnen</button>');
+  const wc = N && N.widgetCount ? N.widgetCount() : 0;
+  h += '<div class="sec-t">Widget</div>';
+  h += row('Favoriten', favs.size ? favs.size + (favs.size === 1 ? ' App' : ' Apps') + ' mit Stern – nur diese zeigt das Widget' : 'Tipp in der App-Liste auf den Stern, um Apps fürs Widget auszuwählen', '<button class="btn" data-act="favs">Zeigen</button>');
+  h += row('Widget auf den Startbildschirm', wc ? 'Ist ' + (wc === 1 ? 'einmal' : wc + '×') + ' platziert. Tipp auf eine App sperrt oder gibt sie frei.' : 'Favoriten mit einem Tipp sperren und freigeben, oben der Hauptschalter', '<button class="btn" data-act="pinWidget">' + (wc ? 'Noch eins' : 'Hinzufügen') + '</button>');
   h += '<div class="sec-t">Datenverbrauch</div>';
   h += row('Verbrauch pro App anzeigen', cfg.usageOn ? (ua ? 'WLAN und Mobil der letzten 30 Tage' : 'Nutzungszugriff fehlt noch') : 'WLAN und Mobil der letzten 30 Tage', sw('usageOn', cfg.usageOn));
   if (cfg.usageOn && !ua) {
@@ -257,6 +273,11 @@ $('#settings').addEventListener('click', e => {
       [...blocked].forEach(p => N && N.setBlocked(p, false)); blocked.clear();
       renderSettings(); renderList(); renderHero('Alle Apps sind wieder frei.'); return toast('Alle Sperren aufgehoben');
     case 'vpnSet': return N && N.vpnSettings();
+    case 'favs':
+      filter = 'fav'; $$('#filters .chip').forEach(x => x.classList.toggle('on', x.dataset.f === 'fav')); return show('apps');
+    case 'pinWidget':
+      if (!N || !N.pinWidget || !N.pinWidget()) return openSheet('Widget hinzufügen', '<p>Lange auf eine freie Stelle des Startbildschirms drücken → „Widgets“ → „FunkStille“ suchen und auf den Startbildschirm ziehen.</p>');
+      return toast('Bestätige das Widget auf dem Startbildschirm');
     case 'usage': return N && N.openUsageAccess();
     case 'appInfo': return N && N.openAppInfo();
     case 'clearLog': N && N.clearLog(); log = []; renderSettings(); renderLog(); return toast('Sperrlog geleert');
@@ -285,6 +306,7 @@ const ART = {
   funki: '<svg viewBox="0 0 120 120"><g class="float"><path d="M96 38.4A42 42 0 1 1 81.6 24" stroke-width="2.2"/><circle class="fa pulse" cx="89.7" cy="30.3" r="4.5"/><path d="M40 58q6-8 12 0M68 58q6-8 12 0" stroke-width="1.8"/><path d="M49 72q11 10 22 0" stroke-width="1.8"/></g></svg>',
   feedback: '<svg viewBox="0 0 200 200"><path d="M46 52h108a14 14 0 0 1 14 14v52a14 14 0 0 1-14 14H96l-30 24v-24H46a14 14 0 0 1-14-14V66a14 14 0 0 1 14-14z"/><path class="m" d="M60 80h80M60 98h52"/><circle class="fa pulse" cx="150" cy="58" r="6"/></svg>',
   update: '<svg viewBox="0 0 200 200"><path d="M150 100a50 50 0 1 1-14.6-35.4"/><path d="M150 46v22h-22"/><g class="float"><path class="a" d="M100 78v40M86 104l14 14 14-14" stroke-width="1.8"/></g></svg>',
+  widget: '<svg viewBox="0 0 200 200"><rect x="30" y="40" width="140" height="120" rx="20"/><path class="m" d="M48 64h50"/><circle cx="150" cy="62" r="8"/><path class="m" d="M48 92h70M48 118h60M48 144h66"/><rect x="132" y="85" width="24" height="14" rx="7" class="a"/><circle class="fa" cx="149" cy="92" r="4"/><rect x="132" y="111" width="24" height="14" rx="7"/><circle class="fm" cx="139" cy="118" r="4"/><g class="pulse"><path class="fa" d="M40 26l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/></g></svg>',
   nav: '<svg viewBox="0 0 200 200"><rect x="28" y="40" width="144" height="120" rx="16"/><path class="m" d="M28 132h144"/><path class="m" d="M48 146h20M86 146h28M132 146h24"/><circle class="fa pulse" cx="144" cy="154" r="2.5"/><path class="m" d="M48 64h70M48 82h50"/></svg>'
 };
 const INTRO = [
@@ -295,10 +317,12 @@ const INTRO = [
   {art: 'log', t: 'Sperrlog', p: 'Will eine gesperrte App trotzdem ins Netz, steht es im Sperrlog – mit Uhrzeit und Ziel. Funki zählt die Versuche des Tages.'},
   {art: 'data', t: 'Datenverbrauch', p: 'Auf Wunsch siehst du bei jeder App, wie viel WLAN und Mobilfunk sie in 30 Tagen gebraucht hat. Einschalten unter Einstellungen.'},
   {art: 'tile', t: 'Kachel & Hauptschalter', p: 'Oben rechts oder in den Schnelleinstellungen pausierst du alle Sperren mit einem Tipp. Nach einem Neustart sperrt FunkStille von selbst weiter.'},
+  {art: 'widget', t: 'Widget mit Favoriten', p: 'Markiere deine wichtigsten Apps mit dem Stern. Das Widget auf dem Startbildschirm zeigt nur diese – ein Tipp sperrt oder gibt sie frei.'},
   {art: 'funki', t: 'Das ist Funki', p: 'Funki zeigt dir, wie ruhig dein Handy ist: fröhlich, wenn Apps still sind, verschlafen in der Pause. Tipp ihn an für einen Hinweis.'},
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen findet FunkStille bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.6', art: 'widget', t: 'Widget für den Startbildschirm', p: 'Markiere Apps mit dem Stern als Favorit. Das neue Widget zeigt nur deine Favoriten – ein Tipp sperrt oder gibt sie frei, oben sitzt der Hauptschalter. Hinzufügen unter Einstellungen → Widget.'},
   {v: '1.5', art: 'update', t: 'Startet deutlich schneller', p: 'Die App-Liste lädt jetzt im Hintergrund und erscheint sofort aus dem Zwischenspeicher. Der Datenverbrauch wird mit zwei statt hunderten Abfragen ermittelt, der Start ist kürzer.'},
   {v: '1.4', art: 'data', t: 'Nach Verbrauch sortieren', p: 'Ist der Datenverbrauch an, sortierst du die App-Liste nach Name, Gesamt, WLAN oder Mobil – die größten Datenfresser stehen oben.'},
   {v: '1.3', art: 'data', t: 'Schalter repariert', p: 'Alle Schalter in den Einstellungen reagieren wieder – auch „Verbrauch pro App anzeigen“. Ist der Nutzungszugriff gesperrt, zeigt FunkStille jetzt, wie du ihn freigibst.'},

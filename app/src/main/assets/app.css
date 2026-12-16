@@ -193,3 +193,8 @@ nav .badge{position:absolute;top:0;left:calc(50% + 22px);width:6px;height:6px;bo
 .sortrow[hidden]{display:none}
 .sortrow .chip{padding:5px 12px;font-size:12px}
 .app .p i{font-style:normal;color:var(--tx2)}
+
+/* 1.6 Favoriten */
+.star{width:34px;height:34px;flex:none;display:grid;place-items:center;margin-right:-6px}
+.star svg{width:17px;height:17px;fill:none;stroke:var(--mu);stroke-width:1.4;stroke-linejoin:round}
+.star.on svg{fill:var(--warm);stroke:var(--warm)}

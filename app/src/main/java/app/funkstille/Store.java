@@ -26,6 +26,14 @@ final class Store {
         p(c).edit().putStringSet("blocked", new HashSet<>(s)).apply();
     }
 
+    static Set<String> favs(Context c) {
+        return new HashSet<>(p(c).getStringSet("favs", new HashSet<String>()));
+    }
+
+    static void setFavs(Context c, Set<String> s) {
+        p(c).edit().putStringSet("favs", new HashSet<>(s)).apply();
+    }
+
     static boolean master(Context c) { return p(c).getBoolean("master", true); }
     static void setMaster(Context c, boolean v) { p(c).edit().putBoolean("master", v).apply(); }
 

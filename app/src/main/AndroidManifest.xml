@@ -65,6 +65,23 @@
         </receiver>
 
         <receiver
+            android:name=".FunkWidget"
+            android:exported="true"
+            android:label="FunkStille">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/funk_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".FunkWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
     </application>

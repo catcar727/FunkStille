@@ -1,4 +1,4 @@
-FunkStille 1.5
-- Deutlich schnellerer Start: App-Liste lädt im Hintergrund und erscheint sofort aus dem Zwischenspeicher
-- Datenverbrauch mit zwei statt hunderten Systemabfragen
-- Kürzere Startanimation
+FunkStille 1.6
+- Neues Widget für den Startbildschirm: Favoriten mit einem Tipp sperren oder freigeben, oben der Hauptschalter
+- Apps per Stern als Favorit markieren, neuer Filter „Favoriten“
+- Widget direkt aus den Einstellungen hinzufügen
