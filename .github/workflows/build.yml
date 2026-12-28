@@ -2,10 +2,11 @@ name: build
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -28,17 +29,10 @@ jobs:
             if "$SDKM" "$p"; then break; fi
           done
           ls "$ANDROID_HOME/platforms"
-      - name: APK bauen
-        run: gradle --no-daemon assembleRelease
-      - name: Release veröffentlichen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VER=$(cat version.txt)
-          cp app/build/outputs/apk/release/app-release.apk "funkstille-${VER}-release.apk"
-          if gh release view "v${VER}" > /dev/null 2>&1; then
-            gh release delete-asset "v${VER}" "funkstille-${VER}-release.apk" -y || true
-            gh release upload "v${VER}" "funkstille-${VER}-release.apk" --clobber
-          else
-            gh release create "v${VER}" "funkstille-${VER}-release.apk" --title "FunkStille ${VER}" --notes-file notes.txt --latest
-          fi
+      - name: AAB für Google Play bauen (unsigniert)
+        run: gradle --no-daemon bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: funkstille-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

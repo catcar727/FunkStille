@@ -124,16 +124,6 @@ textarea:focus{border-color:var(--tx)}
 .fb-dev{margin-top:10px}
 
 /* Update */
-.upd-notes{font-size:14px;font-weight:300;line-height:1.55;color:var(--tx2);white-space:pre-line;margin:14px 0 6px;max-height:40vh;overflow:auto}
-.upd-bar{height:2px;background:var(--line2);border-radius:2px;margin-top:14px;overflow:hidden}
-.upd-bar[hidden]{display:none}
-.upd-bar i{display:block;height:100%;width:0;background:var(--tx);transition:width .2s}
-.upd-relaunch{display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.upd-relaunch[hidden]{display:none}
-.upd-relaunch div{flex:1;font-size:13px;font-weight:300}
-.upd-relaunch b{font-weight:500;display:block}
-.upd-relaunch small{color:var(--mu);font-size:12px;line-height:1.45}
-.upd-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warm);margin-left:6px;vertical-align:middle}
 
 /* Navigation: nur Text, aktiver Bereich mit Punkt */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:flex;padding:10px 12px calc(var(--sab) + 12px);background:var(--bg);border-top:1px solid var(--line)}

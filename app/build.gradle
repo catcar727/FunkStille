@@ -14,17 +14,21 @@ android {
         versionCode parts[0].toInteger() * 1000 + parts[1].toInteger()
         versionName ver
     }
+    // Upload-Schlüssel nur über Umgebungsvariablen, nie im Repo. Ohne sie entsteht ein unsigniertes AAB.
+    def uploadStore = System.getenv('UPLOAD_STORE_FILE')
     signingConfigs {
-        release {
-            storeFile file('release.keystore')
-            storePassword 'funkstille'
-            keyAlias 'funkstille'
-            keyPassword 'funkstille'
+        upload {
+            if (uploadStore) {
+                storeFile file(uploadStore)
+                storePassword System.getenv('UPLOAD_STORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('UPLOAD_STORE_PASSWORD')
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (uploadStore) signingConfig signingConfigs.upload
             minifyEnabled false
         }
     }

@@ -1,4 +1,4 @@
-FunkStille 1.6
-- Neues Widget für den Startbildschirm: Favoriten mit einem Tipp sperren oder freigeben, oben der Hauptschalter
-- Apps per Stern als Favorit markieren, neuer Filter „Favoriten“
-- Widget direkt aus den Einstellungen hinzufügen
+FunkStille 1.7
+- Updates kommen jetzt aus dem Play Store, dafür braucht die App weniger Berechtigungen
+- Die Liste zeigt alle Apps mit eigenem Symbol
+- Klarer Hinweis, bevor Android nach der VPN-Erlaubnis fragt

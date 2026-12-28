@@ -3,13 +3,12 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.6';
-const UPD_REPO = 'catcar727/FunkStille';
+const VER = N ? N.version() : '1.7';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('fs_' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const cfg = Object.assign({sort: 'name', openAfter: true, showSystem: false, usageOn: false, autoUpdate: true, bubble: true}, LS.get('cfg', {}));
+const cfg = Object.assign({sort: 'name', openAfter: true, showSystem: false, usageOn: false, bubble: true}, LS.get('cfg', {}));
 const saveCfg = () => LS.set('cfg', cfg);
 let toastT;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2400); }
@@ -140,6 +139,10 @@ function openApp(p) {
 }
 let pendingOpen = null;
 function setBlock(p, on) {
+  if (on && master) return vpnConsent(() => doBlock(p, on), () => { renderList(); renderHero('Ohne deine Zustimmung sperre ich nichts.'); });
+  doBlock(p, on);
+}
+function doBlock(p, on) {
   if (on) blocked.add(p); else blocked.delete(p);
   const r = N ? N.setBlocked(p, on) : 'ok';
   if (r === 'vpn') { pendingOpen = on ? p : null; renderHero('Android fragt einmalig nach der VPN-Erlaubnis. Das VPN bleibt auf dem Handy.'); return; }
@@ -173,6 +176,10 @@ $('#filters').addEventListener('click', e => {
   renderList();
 });
 function setMaster(on) {
+  if (on && blocked.size) return vpnConsent(() => doMaster(on), () => { renderSettings(); renderHero('Ohne deine Zustimmung sperre ich nichts.'); });
+  doMaster(on);
+}
+function doMaster(on) {
   master = on;
   const r = N ? N.setMaster(on) : 'ok';
   renderHero(on ? (r === 'vpn' ? 'Android fragt einmalig nach der VPN-Erlaubnis.' : 'Sperre ist wieder aktiv.') : 'Pause. Tipp oben rechts, um wieder zu sperren.');
@@ -224,7 +231,7 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'
 function sw(id, on) { return `<label class="sw"><input type="checkbox" data-set="${id}" ${on ? 'checked' : ''}><span></span></label>`; }
 function row(l, s, right) { return `<div class="set"><div class="l">${l}${s ? '<small>' + s + '</small>' : ''}</div>${right}</div>`; }
 function renderSettings() {
-  const ua = N ? N.usageAllowed() : false, ov = N ? N.canOverlay() : false;
+  const ua = N ? N.usageAllowed() : false;
   let h = '';
   h += '<div class="sec-t">Sperre</div>';
   h += row('Sperre aktiv', master ? blocked.size + (blocked.size === 1 ? ' App' : ' Apps') + ' ohne WLAN und Mobilfunk' : 'Pausiert – alle Apps dürfen ins Netz', sw('master', master));
@@ -240,14 +247,10 @@ function renderSettings() {
   h += row('Verbrauch pro App anzeigen', cfg.usageOn ? (ua ? 'WLAN und Mobil der letzten 30 Tage' : 'Nutzungszugriff fehlt noch') : 'WLAN und Mobil der letzten 30 Tage', sw('usageOn', cfg.usageOn));
   if (cfg.usageOn && !ua) {
     h += row('Nutzungszugriff erlauben', 'In der Liste „FunkStille“ antippen und „Zugriff auf Nutzungsdaten“ einschalten', '<button class="btn" data-act="usage">Erlauben</button>');
-    h += row('Schalter dort grau?', 'Android sperrt das bei Apps außerhalb des Play Store. App-Info öffnen → oben rechts ⋮ → „Eingeschränkte Einstellungen zulassen“, dann nochmal „Erlauben“.', '<button class="btn" data-act="appInfo">App-Info</button>');
+    h += row('Schalter dort grau?', 'Android schützt diese Einstellung bei manchen Installationen. App-Info öffnen → oben rechts ⋮ → „Eingeschränkte Einstellungen zulassen“, dann nochmal „Erlauben“.', '<button class="btn" data-act="appInfo">App-Info</button>');
   }
   h += '<div class="sec-t">Sperrlog</div>';
   h += row('Sperrlog leeren', log.length + ' Einträge – nur auf diesem Gerät', '<button class="btn" data-act="clearLog">Leeren</button>');
-  h += '<div class="sec-t">Updates</div>';
-  h += row('Bei jedem Öffnen nach Updates suchen', 'Sieht bei GitHub nach (' + UPD_REPO + ')', sw('autoUpdate', cfg.autoUpdate));
-  h += row('Jetzt nach Updates suchen', LS.get('updLast', ''), '<button class="btn" data-act="updCheck">Suchen</button>');
-  h += row('Nach dem Update automatisch starten', ov ? 'Ist eingerichtet' : 'Braucht einmalig „Über anderen Apps einblenden“. Ohne: Meldung zum Öffnen.', ov ? '<span class="muted" style="font-size:13px">✓</span>' : '<button class="btn" data-act="relaunch">Einrichten</button>');
   h += '<div class="sec-t">Info &amp; Hilfe</div>';
   h += row('Neuigkeiten', 'Was sich in den letzten Versionen getan hat', '<button class="btn" data-act="news">Ansehen</button>');
   h += row('Einführung', 'Was FunkStille alles kann', '<button class="btn" data-act="intro">Ansehen</button>');
@@ -281,8 +284,6 @@ $('#settings').addEventListener('click', e => {
     case 'usage': return N && N.openUsageAccess();
     case 'appInfo': return N && N.openAppInfo();
     case 'clearLog': N && N.clearLog(); log = []; renderSettings(); renderLog(); return toast('Sperrlog geleert');
-    case 'updCheck': return checkUpdate(true);
-    case 'relaunch': return N && N.allowOverlay();
     case 'news': return openNews(NEWS.slice(0, 6), 'Neuigkeiten');
     case 'intro': return openNews(INTRO, 'Einführung');
     case 'fb': return openFeedback();
@@ -290,9 +291,18 @@ $('#settings').addEventListener('click', e => {
   }
 });
 function openSheet(t, html) { $('#sheetTitle').textContent = t; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; }
-$('#sheetClose').addEventListener('click', () => $('#sheet').hidden = true);
-$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('#sheet').hidden = true; });
-const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Das VPN läuft nur auf deinem Handy. Es leitet nichts weiter – die Pakete gesperrter Apps werden einfach verworfen.</li><li>Sperrlog und Einstellungen bleiben auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>Update-Prüfung: eine Abfrage bei GitHub (' + UPD_REPO + ').</li><li>Feedback nur, wenn du es selbst über das Teilen-Menü verschickst.</li></ul><h4>Berechtigungen</h4><ul><li>VPN: für die Sperre.</li><li>Nutzungszugriff (optional): für den Datenverbrauch.</li><li>Über anderen Apps einblenden (optional): Neustart nach Updates.</li></ul></div>';
+let sheetCancel = null;
+function closeSheet() { $('#sheet').hidden = true; const c = sheetCancel; sheetCancel = null; if (c) c(); }
+$('#sheetClose').addEventListener('click', closeSheet);
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+/* Hinweis und Zustimmung, bevor Android nach der VPN-Erlaubnis fragt (Vorgabe von Google Play) */
+function vpnConsent(go, cancel) {
+  if (!N || !N.vpnMissing()) return go();
+  openSheet('FunkStille nutzt ein VPN', '<div class="ds"><ul><li>Das VPN läuft nur auf deinem Handy, ohne Server. Es dient allein dazu, die von dir gewählten Apps zu sperren.</li><li>Datenpakete gesperrter Apps werden verworfen und nicht weitergeleitet. Alle anderen Apps bleiben unberührt.</li><li>Für das Sperrlog merkt sich FunkStille App, Uhrzeit und Zieladresse gesperrter Versuche. Das bleibt auf dem Gerät und lässt sich jederzeit leeren.</li></ul></div><button class="btn solid wide" id="vpnOk">Einverstanden</button>');
+  sheetCancel = cancel;
+  $('#vpnOk').addEventListener('click', () => { sheetCancel = null; closeSheet(); go(); });
+}
+const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Das VPN läuft nur auf deinem Handy. Es leitet nichts weiter – die Pakete gesperrter Apps werden einfach verworfen.</li><li>Das Sperrlog merkt sich, welche gesperrte App wann welche Adresse erreichen wollte. Es bleibt wie alle Einstellungen auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>FunkStille selbst sendet nichts. Updates kommen über Google Play.</li><li>Feedback nur, wenn du es selbst über das Teilen-Menü verschickst.</li></ul><h4>Berechtigungen</h4><ul><li>VPN: für die Sperre.</li><li>Nutzungszugriff (optional): für den Datenverbrauch.</li><li>Benachrichtigungen (optional): Hinweis, solange die Sperre läuft.</li><li>Start nach Neustart: damit die Sperre weiterläuft.</li></ul></div>';
 
 /* ---------- Einführung & Neuigkeiten (Vollbild beim Öffnen) ---------- */
 const ART = {
@@ -319,9 +329,11 @@ const INTRO = [
   {art: 'tile', t: 'Kachel & Hauptschalter', p: 'Oben rechts oder in den Schnelleinstellungen pausierst du alle Sperren mit einem Tipp. Nach einem Neustart sperrt FunkStille von selbst weiter.'},
   {art: 'widget', t: 'Widget mit Favoriten', p: 'Markiere deine wichtigsten Apps mit dem Stern. Das Widget auf dem Startbildschirm zeigt nur diese – ein Tipp sperrt oder gibt sie frei.'},
   {art: 'funki', t: 'Das ist Funki', p: 'Funki zeigt dir, wie ruhig dein Handy ist: fröhlich, wenn Apps still sind, verschlafen in der Pause. Tipp ihn an für einen Hinweis.'},
-  {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen findet FunkStille bei jedem Öffnen selbst.'}
+  {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen kommen über den Play Store.'}
 ];
 const NEWS = [
+  {v: '1.7', art: 'update', t: 'Jetzt über Google Play', p: 'Updates kommen ab sofort aus dem Play Store. Dafür braucht FunkStille weniger Berechtigungen.'},
+  {v: '1.7', art: 'list', t: 'Nur noch Apps mit Symbol', p: 'Die Liste zeigt alle Apps, die du auch öffnen kannst. Reine Systemdienste ohne Symbol tauchen nicht mehr auf.'},
   {v: '1.6', art: 'widget', t: 'Widget für den Startbildschirm', p: 'Markiere Apps mit dem Stern als Favorit. Das neue Widget zeigt nur deine Favoriten – ein Tipp sperrt oder gibt sie frei, oben sitzt der Hauptschalter. Hinzufügen unter Einstellungen → Widget.'},
   {v: '1.5', art: 'update', t: 'Startet deutlich schneller', p: 'Die App-Liste lädt jetzt im Hintergrund und erscheint sofort aus dem Zwischenspeicher. Der Datenverbrauch wird mit zwei statt hunderten Abfragen ermittelt, der Start ist kürzer.'},
   {v: '1.4', art: 'data', t: 'Nach Verbrauch sortieren', p: 'Ist der Datenverbrauch an, sortierst du die App-Liste nach Name, Gesamt, WLAN oder Mobil – die größten Datenfresser stehen oben.'},
@@ -371,8 +383,8 @@ $('#newsClose').addEventListener('click', closeNews);
 /* ---------- Feedback ---------- */
 const FB = {
   type: ['Lob', 'Fehler', 'Idee / Wunsch', 'Frage'],
-  area: ['Sperre', 'App-Liste', 'Direkt öffnen', 'Sperrlog', 'Datenverbrauch', 'Kachel', 'Funki', 'Updates', 'Design', 'Sonstiges'],
-  quick: ['Sperre wirkt nicht', 'App hat trotzdem Internet', 'Andere Apps haben kein Netz mehr', 'App öffnet sich nicht', 'Sperrlog bleibt leer', 'Verbrauch fehlt', 'Akku wird stärker belastet', 'Update klappt nicht', 'Gefällt mir sehr']
+  area: ['Sperre', 'App-Liste', 'Direkt öffnen', 'Sperrlog', 'Datenverbrauch', 'Kachel', 'Funki', 'Design', 'Sonstiges'],
+  quick: ['Sperre wirkt nicht', 'App hat trotzdem Internet', 'Andere Apps haben kein Netz mehr', 'App öffnet sich nicht', 'Sperrlog bleibt leer', 'Verbrauch fehlt', 'Akku wird stärker belastet', 'Gefällt mir sehr']
 };
 const fbSel = {type: 'Lob', area: new Set(), quick: new Set(), rate: 0};
 function fbRender() {
@@ -415,73 +427,18 @@ $('#fbSend').addEventListener('click', () => {
   closeFeedback(); $('#fbText').value = ''; fbSel.area.clear(); fbSel.quick.clear(); fbSel.rate = 0;
 });
 
-/* ---------- Selbst-Update über GitHub-Releases ---------- */
-let updInfo = null, sessionSkip = '';
-async function checkUpdate(manual) {
-  if (!manual && (!cfg.autoUpdate || !N)) return;
-  if (!$('#upd').hidden) return;
-  try {
-    const r = await (await fetch('https://api.github.com/repos/' + UPD_REPO + '/releases/latest?t=' + Date.now())).json();
-    const tag = String(r.tag_name || '').replace(/^v/i, '');
-    const asset = (r.assets || []).find(a => /\.apk$/.test(a.name));
-    LS.set('updLast', 'Zuletzt geprüft: ' + new Date().toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) + ' · neueste Version ' + (tag || '–'));
-    if (view === 'set') renderSettings();
-    if (!tag || !asset || vNum(tag) <= vNum(VER)) { if (manual) toast('FunkStille ist aktuell'); return; }
-    if (!manual && sessionSkip === tag) return;
-    updInfo = {tag, url: asset.browser_download_url, size: asset.size, notes: r.body || '', date: r.published_at};
-    openUpd();
-  } catch (e) { if (manual) toast('Update-Suche fehlgeschlagen'); }
-}
-function openUpd() {
-  const u = updInfo; if (!u) return;
-  $('#updTitle').textContent = 'Update auf ' + u.tag + ' verfügbar';
-  $('#updSub').textContent = 'Installiert: ' + VER + (u.size ? ' · ' + (u.size / 1048576).toFixed(2).replace('.', ',') + ' MB' : '') + (u.date ? ' · ' + new Date(u.date).toLocaleDateString('de-DE') : '');
-  $('#updNotes').textContent = u.notes.replace(/[#*`]/g, '').trim() || 'Neue Version von FunkStille.';
-  $('#updBar').hidden = true; $('#updState').textContent = ''; $('#updGo').disabled = false; $('#updGo').textContent = 'Jetzt installieren';
-  $('#updRelaunch').hidden = !N || N.canOverlay();
-  $('#upd').hidden = false;
-}
-function closeUpd() { $('#upd').hidden = true; if (updInfo) sessionSkip = updInfo.tag; }
-$('#updClose').addEventListener('click', closeUpd);
-$('#relaunchAllow').addEventListener('click', () => N && N.allowOverlay());
-$('#updGo').addEventListener('click', () => {
-  if (!updInfo) return;
-  if (!N) return window.open(updInfo.url);
-  if (!N.canInstall()) {
-    LS.set('pendingUpd', Object.assign({at: Date.now()}, updInfo));
-    $('#updState').textContent = 'Erlaube FunkStille einmalig „Unbekannte Apps installieren“. Danach geht es automatisch weiter.';
-    return N.allowInstall();
-  }
-  $('#updGo').disabled = true; $('#updGo').textContent = 'Lade herunter …';
-  $('#updBar').hidden = false; $('#updFill').style.width = '0';
-  N.installUpdate(updInfo.url);
-});
-window.onUpdProgress = pc => {
-  if (pc > 100) { $('#updFill').style.width = '100%'; $('#updGo').textContent = 'Installation läuft …'; $('#updState').textContent = 'Android fragt gleich nach der Bestätigung. Danach startet FunkStille neu.'; return; }
-  $('#updFill').style.width = pc + '%'; $('#updState').textContent = pc + ' %';
-};
-window.onUpdError = m => { $('#updGo').disabled = false; $('#updGo').textContent = 'Erneut versuchen'; $('#updState').textContent = 'Fehler: ' + m; };
-function resumePendingUpdate() {
-  const p = LS.get('pendingUpd', null); if (!p) return false;
-  LS.set('pendingUpd', null);
-  if (Date.now() - p.at > 10 * 60000 || !N || !N.canInstall() || vNum(p.tag) <= vNum(VER)) return false;
-  updInfo = p; openUpd(); setTimeout(() => $('#updGo').click(), 400); return true;
-}
-
 /* ---------- Zurück-Taste ---------- */
 window.onBack = () => {
-  for (const id of ['#upd', '#fb', '#sheet', '#news']) if (!$(id).hidden) { if (id === '#upd') closeUpd(); else $(id).hidden = true; return true; }
+  for (const id of ['#fb', '#sheet', '#news']) if (!$(id).hidden) { if (id === '#sheet') closeSheet(); else $(id).hidden = true; return true; }
   if (view !== 'apps') { show('apps'); return true; }
   return false;
 };
 window.onResume = () => {
-  sessionSkip = '';
   loadState(); renderHero(); renderList();
   if (view === 'set') renderSettings();
   if (view === 'log') renderLog();
   if (cfg.usageOn && N && N.usageAllowed() && !Object.keys(usage).length) toast('Datenverbrauch wird geladen');
   refreshUsage();
-  setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 800);
 };
 
 /* ---------- Start ---------- */
@@ -493,6 +450,4 @@ setTimeout(() => refreshUsage(true), 1200);
   setTimeout(hide, 1150);
   sp.addEventListener('click', hide, {once: true});
 })();
-setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 2600);
-setTimeout(() => { try { const v = N ? N.updatedTo() : ''; if (v) toast('FunkStille ' + v + ' ist installiert'); } catch (e) {} }, 2300);
 setTimeout(() => { if (N && !N.notifAllowed()) N.requestNotif(); }, 3500);

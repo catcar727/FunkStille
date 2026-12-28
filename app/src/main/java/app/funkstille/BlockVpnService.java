@@ -37,7 +37,14 @@ public class BlockVpnService extends VpnService {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Set<String> blocked = Store.blocked(this);
-        startFg(blocked.size());
+        try {
+            startFg(blocked.size());
+        } catch (RuntimeException e) {
+            // Android erlaubt den Dienst nur mit gültiger VPN-Erlaubnis (z. B. inzwischen entzogen)
+            stopTunnel();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (!Store.master(this) || blocked.isEmpty()) {
             stopTunnel();
             stopForeground(true);
@@ -61,7 +68,7 @@ public class BlockVpnService extends VpnService {
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, nf, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            startForeground(1, nf, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         } else {
             startForeground(1, nf);
         }
@@ -167,7 +174,8 @@ public class BlockVpnService extends VpnService {
         InetAddress d = InetAddress.getByAddress(dst);
         String pkg = "?";
         try {
-            int uid = cm.getConnectionOwnerUid(proto, new InetSocketAddress(s, sp), new InetSocketAddress(d, dp));
+            int uid = Build.VERSION.SDK_INT < 29 ? -1
+                    : cm.getConnectionOwnerUid(proto, new InetSocketAddress(s, sp), new InetSocketAddress(d, dp));
             if (uid >= 0) {
                 String[] ps = getPackageManager().getPackagesForUid(uid);
                 if (ps != null && ps.length > 0) pkg = ps[0];

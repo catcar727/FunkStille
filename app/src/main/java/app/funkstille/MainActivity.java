@@ -5,9 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.app.PendingIntent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.VpnService;
@@ -30,13 +28,6 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.List;
 import java.util.Set;
 
@@ -162,12 +153,6 @@ public class MainActivity extends Activity {
             return "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") · " + Build.MANUFACTURER + " " + Build.MODEL;
         }
 
-        @JavascriptInterface public String updatedTo() {
-            String v = getSharedPreferences("funkstille", MODE_PRIVATE).getString("updatedTo", "");
-            getSharedPreferences("funkstille", MODE_PRIVATE).edit().remove("updatedTo").apply();
-            return v;
-        }
-
         /** App-Liste im Hintergrund laden, Ergebnis kommt über onApps(). */
         @JavascriptInterface public void loadApps() {
             new Thread(() -> {
@@ -198,6 +183,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String blocked() {
             return new JSONArray(Store.blocked(MainActivity.this)).toString();
         }
+
+        /** true, solange Android die VPN-Erlaubnis noch nicht erteilt hat. */
+        @JavascriptInterface public boolean vpnMissing() { return VpnService.prepare(MainActivity.this) != null; }
 
         /** "ok" oder "vpn" (Android fragt nach der VPN-Erlaubnis, Antwort via onVpn). */
         @JavascriptInterface public String setBlocked(String pkg, boolean on) {
@@ -302,22 +290,6 @@ public class MainActivity extends Activity {
             }, "fs-usage").start();
         }
 
-        @JavascriptInterface public boolean canOverlay() { return Settings.canDrawOverlays(MainActivity.this); }
-
-        @JavascriptInterface public void allowOverlay() {
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-            } catch (Exception ignored) {}
-        }
-
-        @JavascriptInterface public boolean canInstall() { return getPackageManager().canRequestPackageInstalls(); }
-
-        @JavascriptInterface public void allowInstall() {
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            } catch (Exception ignored) {}
-        }
-
         @JavascriptInterface public boolean notifAllowed() {
             return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         }
@@ -338,56 +310,6 @@ public class MainActivity extends Activity {
             i.putExtra(Intent.EXTRA_SUBJECT, title);
             i.putExtra(Intent.EXTRA_TEXT, text);
             startActivity(Intent.createChooser(i, title));
-        }
-
-        @JavascriptInterface public void installUpdate(final String url) {
-            new Thread(() -> {
-                try {
-                    File f = new File(getCacheDir(), "update.apk");
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setInstanceFollowRedirects(true);
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(30000);
-                    int code = c.getResponseCode();
-                    if (code >= 300 && code < 400) {
-                        c = (HttpURLConnection) new URL(c.getHeaderField("Location")).openConnection();
-                    }
-                    long total = c.getContentLengthLong();
-                    long done = 0;
-                    int last = -1;
-                    try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
-                        byte[] buf = new byte[16384];
-                        int n;
-                        while ((n = in.read(buf)) > 0) {
-                            out.write(buf, 0, n);
-                            done += n;
-                            if (total > 0) {
-                                int pc = (int) (done * 100 / total);
-                                if (pc != last) { last = pc; js("window.onUpdProgress&&onUpdProgress(" + pc + ")"); }
-                            }
-                        }
-                    }
-                    PackageInstaller pi = getPackageManager().getPackageInstaller();
-                    PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                    if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                    int id = pi.createSession(sp);
-                    try (PackageInstaller.Session s = pi.openSession(id)) {
-                        try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("funkstille.apk", 0, f.length())) {
-                            byte[] buf = new byte[16384];
-                            int n;
-                            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                            s.fsync(out);
-                        }
-                        PendingIntent pend = PendingIntent.getBroadcast(MainActivity.this, id,
-                                new Intent(MainActivity.this, InstallReceiver.class),
-                                PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-                        js("window.onUpdProgress&&onUpdProgress(101)");
-                        s.commit(pend.getIntentSender());
-                    }
-                } catch (Exception e) {
-                    js("window.onUpdError&&onUpdError(" + q(String.valueOf(e.getMessage())) + ")");
-                }
-            }).start();
         }
     }
 }
