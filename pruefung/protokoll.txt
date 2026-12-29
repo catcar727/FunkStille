@@ -1,0 +1,19 @@
+Performing Streamed Install
+Success
+OK   1.6 läuft
+Performing Streamed Install
+Success
+OK   Update behält die Signatur
+OK   Hinweis erscheint nach dem Update
+OK   Erinnerung ist gestellt
+tag=*walarm*:app.funkstille.UMZUG
+      type=RTC_WAKEUP origWhen=2026-12-29 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+12h33m43s588ms app_standby=-20s815ms device_idle=-- battery_saver=-20s815ms
+      whenElapsed=+12h33m43s588ms maxWhenElapsed=+13h33m43s588ms
+--
+          type=RTC_WAKEUP tag=*walarm*:app.funkstille.UMZUG 
+          policyWhenElapsed: requester=+12h33m43s588ms app_standby=-21s602ms device_idle=-- battery_saver=-21s602ms
+  
+  Top Alarms:
+OK   Benachrichtigung erscheint
+FEHLT nach Blättern: Neu installieren
