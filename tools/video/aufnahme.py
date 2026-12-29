@@ -156,7 +156,7 @@ def film():
     tap('#nav [data-v="apps"]')
     time.sleep(2)
     tap(f'.app[data-p="{WEB}"] .sw')
-    time.sleep(2)
+    until("VPN beendet", lambda: "tun" not in sh("ip addr"), 8)
     url("https://en.m.wikipedia.org/wiki/Quiet")
     time.sleep(8)
     shot("frei")

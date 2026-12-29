@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.7';
+const VER = N ? N.version() : '1.8';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('fs_' + k, JSON.stringify(v)); } catch (e) {} }
@@ -332,6 +332,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Feedback mit Vorauswahl und Einstellungen. Neue Versionen kommen über den Play Store.'}
 ];
 const NEWS = [
+  {v: '1.8', art: 'open', t: 'Freigeben wirkt sofort', p: 'Gibst du die letzte gesperrte App frei oder schaltest auf Pause, endet die Sperre jetzt sofort. Bisher konnten Apps ohne Netz bleiben.'},
   {v: '1.7', art: 'update', t: 'Jetzt über Google Play', p: 'Updates kommen ab sofort aus dem Play Store. Dafür braucht FunkStille weniger Berechtigungen.'},
   {v: '1.7', art: 'list', t: 'Nur noch Apps mit Symbol', p: 'Die Liste zeigt alle Apps, die du auch öffnen kannst. Reine Systemdienste ohne Symbol tauchen nicht mehr auf.'},
   {v: '1.6', art: 'widget', t: 'Widget für den Startbildschirm', p: 'Markiere Apps mit dem Stern als Favorit. Das neue Widget zeigt nur deine Favoriten – ein Tipp sperrt oder gibt sie frei, oben sitzt der Hauptschalter. Hinzufügen unter Einstellungen → Widget.'},
