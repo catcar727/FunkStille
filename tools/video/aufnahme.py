@@ -140,7 +140,7 @@ def film():
     sh(f"input tap {x} {y}")
     time.sleep(3)
     cue("VPN is active. Chrome's packets are dropped on the device,\\Nso the page can no longer load.")
-    if "tun" not in sh("ip addr", ok=True):
+    if "10.77.0.2" not in sh("ip addr", ok=True):
         raise RuntimeError("VPN läuft nicht")
     url("https://en.m.wikipedia.org/wiki/Silence")
     time.sleep(14)
@@ -156,7 +156,7 @@ def film():
     tap('#nav [data-v="apps"]')
     time.sleep(2)
     tap(f'.app[data-p="{WEB}"] .sw')
-    until("VPN beendet", lambda: "tun" not in sh("ip addr"), 8)
+    until("VPN beendet", lambda: "10.77.0.2" not in sh("ip addr"), 8)
     url("https://en.m.wikipedia.org/wiki/Quiet")
     time.sleep(8)
     shot("frei")
