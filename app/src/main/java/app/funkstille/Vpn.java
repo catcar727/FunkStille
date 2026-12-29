@@ -19,6 +19,7 @@ final class Vpn {
             if (want && VpnService.prepare(app) == null) {
                 app.startForegroundService(i);
             } else {
+                BlockVpnService.halt();
                 app.stopService(i);
             }
         } catch (Exception ignored) {

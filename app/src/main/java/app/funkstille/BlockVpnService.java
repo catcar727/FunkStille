@@ -33,6 +33,25 @@ public class BlockVpnService extends VpnService {
     private static final String CH = "funkstille";
     private ParcelFileDescriptor tunnel;
     private volatile int gen = 0;
+    private static volatile BlockVpnService running;
+
+    /**
+     * Beendet die Sperre sofort. stopService() allein reicht nicht: Solange der Tunnel offen ist,
+     * hält Android selbst eine Verbindung zum Dienst und beendet ihn nicht.
+     */
+    static void halt() {
+        BlockVpnService s = running;
+        if (s == null) return;
+        s.stopTunnel();
+        s.stopForeground(true);
+        s.stopSelf();
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        running = this;
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -74,7 +93,7 @@ public class BlockVpnService extends VpnService {
         }
     }
 
-    private void establish(Set<String> blocked) {
+    private synchronized void establish(Set<String> blocked) {
         Builder b = new Builder()
                 .setSession("FunkStille")
                 .addAddress("10.77.0.2", 32)
@@ -192,7 +211,7 @@ public class BlockVpnService extends VpnService {
         Store.addLog(this, pkg, target);
     }
 
-    private void stopTunnel() {
+    private synchronized void stopTunnel() {
         gen++;
         if (tunnel != null) {
             try { tunnel.close(); } catch (Exception ignored) {}
@@ -208,6 +227,7 @@ public class BlockVpnService extends VpnService {
 
     @Override
     public void onDestroy() {
+        if (running == this) running = null;
         stopTunnel();
         super.onDestroy();
     }
