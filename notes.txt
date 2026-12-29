@@ -1,4 +1,2 @@
-FunkStille 1.7
-- Updates kommen jetzt aus dem Play Store, dafür braucht die App weniger Berechtigungen
-- Die Liste zeigt alle Apps mit eigenem Symbol
-- Klarer Hinweis, bevor Android nach der VPN-Erlaubnis fragt
+FunkStille 1.8
+- Gibst du die letzte gesperrte App frei oder schaltest auf Pause, endet die Sperre jetzt sofort
