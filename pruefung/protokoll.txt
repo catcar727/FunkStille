@@ -8,12 +8,53 @@ OK   Hinweis erscheint nach dem Update
 OK   Erinnerung ist gestellt
 tag=*walarm*:app.funkstille.UMZUG
       type=RTC_WAKEUP origWhen=2026-12-29 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
-      policyWhenElapsed: requester=+12h33m43s588ms app_standby=-20s815ms device_idle=-- battery_saver=-20s815ms
-      whenElapsed=+12h33m43s588ms maxWhenElapsed=+13h33m43s588ms
+      policyWhenElapsed: requester=+12h28m30s315ms app_standby=-21s931ms device_idle=-- battery_saver=-21s931ms
+      whenElapsed=+12h28m30s315ms maxWhenElapsed=+13h28m30s315ms
 --
           type=RTC_WAKEUP tag=*walarm*:app.funkstille.UMZUG 
-          policyWhenElapsed: requester=+12h33m43s588ms app_standby=-21s602ms device_idle=-- battery_saver=-21s602ms
+          policyWhenElapsed: requester=+12h28m30s314ms app_standby=-22s21ms device_idle=-- battery_saver=-22s21ms
   
   Top Alarms:
 OK   Benachrichtigung erscheint
-FEHLT nach Blättern: Neu installieren
+OK   Zurück schließt den Hinweis
+OK   Hinweis kommt beim nächsten Start wieder
+FEHLT: erinnert dich nicht mehr
+FunkStille
+FunkStille
+1.6.1
+Sperre an/aus
+Funki
+Alles frei
+Schalte rechts eine App aus.
+Alle
+★ Favoriten
+Gesperrt
+Frei
+Mit Datenverbrauch
+Chrome
+com.android.chrome
+Favorit
+FunkStille zieht um
+Schließen
+Neue Versionen gibt es ab jetzt nur noch über Google Play. Diese hier ist die letzte auf dem bisherigen Weg.
+1 · ADRESSE SCHICKEN
+Schick Chris bitte die E-Mail-Adresse, mit der du im Play Store angemeldet bist. Ohne sie bekommst du keine Updates mehr.
+Hast du sie ihm schon für eine andere seiner Apps geschickt, schalte einfach „Adresse geschickt“ ein.
+Adresse per E-Mail schicken
+Per WhatsApp oder anders schicken
+Adresse geschickt
+Bis dahin erinnert dich FunkStille alle zwei Tage.
+Adresse geschickt Bis dahin erinnert dich FunkStille alle zwei Tage.
+2 · EINLADUNG ANNEHMEN
+Sobald Chris dich freigeschaltet hat: Link öffnen und die Einladung annehmen. Speichere dir den Link, du brauchst ihn in Schritt 3.
+Link zum Play Store öffnen
+Link speichern oder teilen
+3 · NEU INSTALLIEREN
+Deinstalliere erst diese FunkStille, sonst lässt sich die neue nicht installieren. Öffne dann den Link und installiere FunkStille aus dem Play Store. Bis dahin funktioniert diese Version normal weiter.
+Sperren, Favoriten und Sperrlog gehen dabei verloren. Schick dir die Liste deiner Sperren vorher selbst, dann hast du sie schnell wieder eingestellt.
+Liste meiner Sperren schicken
+Du findest das jederzeit unter Einstellungen → Updates.
+Apps
+Sperrlog
+Feedback
+Einstellungen
