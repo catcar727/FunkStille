@@ -4,7 +4,16 @@ OK   1.6 läuft
 Performing Streamed Install
 Success
 OK   Update behält die Signatur
-FEHLT: FunkStille zieht um
-Pixel Launcher isn't responding
-Close app
-Wait
+OK   Hinweis erscheint nach dem Update
+OK   Erinnerung ist gestellt
+tag=*walarm*:app.funkstille.UMZUG
+      type=RTC_WAKEUP origWhen=2026-12-29 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+12h15m56s738ms app_standby=-14s664ms device_idle=-- battery_saver=-14s664ms
+      whenElapsed=+12h15m56s738ms maxWhenElapsed=+13h15m56s738ms
+OK   Benachrichtigung erscheint
+OK   Zurück schließt den Hinweis
+OK   Hinweis kommt beim nächsten Start wieder
+OK   Erinnerung ist aus
+OK   Benachrichtigung ist weg
+OK   Hinweis bleibt danach weg
+BESTANDEN
