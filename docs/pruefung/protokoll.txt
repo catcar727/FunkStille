@@ -1,7 +1,13 @@
 warte: App-Liste RuntimeError("adb ('shell', 'pidof app.funkstille'): ")
+warte: App-Liste RuntimeError("adb ('shell', 'pidof app.funkstille'): ")
 warte: App-Liste RemoteDisconnected('Remote end closed connection without response')
 warte: App-Liste RemoteDisconnected('Remote end closed connection without response')
   1.0s Chrome is online: the page loads.
-  7.2s FunkStille is a local firewall.\NThe user picks which apps lose internet access.
- 12.5s The user blocks Chrome.
-FEHLER RuntimeError('Zeit abgelaufen: Hinweis')
+  7.4s FunkStille is a local firewall.\NThe user picks which apps lose internet access.
+ 12.8s The user blocks Chrome.
+ 14.1s In-app disclosure before the VPN permission:\Nlocal VPN, no server, only blocks the chosen apps.
+ 31.6s Android asks for the VPN permission.
+ 38.9s VPN is active. Chrome's packets are dropped on the device,\Nso the page can no longer load.
+ 54.2s The block log stays on the device.
+ 62.8s The user allows Chrome again: the page loads.
+Sperrlog-Einträge: 12 Länge: 77.1
