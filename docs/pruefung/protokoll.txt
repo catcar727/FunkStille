@@ -1,0 +1,7 @@
+warte: App-Liste RuntimeError("adb ('shell', 'pidof app.funkstille'): ")
+warte: App-Liste RemoteDisconnected('Remote end closed connection without response')
+warte: App-Liste RemoteDisconnected('Remote end closed connection without response')
+  1.0s Chrome is online: the page loads.
+  7.2s FunkStille is a local firewall.\NThe user picks which apps lose internet access.
+ 12.5s The user blocks Chrome.
+FEHLER RuntimeError('Zeit abgelaufen: Hinweis')
