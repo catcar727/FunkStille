@@ -1,4 +1,5 @@
-FunkStille 1.6
-- Neues Widget für den Startbildschirm: Favoriten mit einem Tipp sperren oder freigeben, oben der Hauptschalter
-- Apps per Stern als Favorit markieren, neuer Filter „Favoriten“
-- Widget direkt aus den Einstellungen hinzufügen
+FunkStille zieht um: Neue Versionen gibt es künftig nur noch über Google Play. Das hier ist die letzte Version auf dem bisherigen Weg.
+
+- Bitte schick Chris die E-Mail-Adresse, mit der du im Play Store angemeldet bist. Er schaltet dich dann frei.
+- Die App zeigt dir nach dem Update Schritt für Schritt, wie der Wechsel geht, und erinnert dich daran.
+- Vor dem Wechsel musst du die alte FunkStille einmal deinstallieren. Bis dahin funktioniert sie normal weiter.

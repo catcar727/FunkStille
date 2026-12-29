@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.6';
+const VER = N ? N.version() : '1.6.1';
 const UPD_REPO = 'catcar727/FunkStille';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -245,6 +245,7 @@ function renderSettings() {
   h += '<div class="sec-t">Sperrlog</div>';
   h += row('Sperrlog leeren', log.length + ' Einträge – nur auf diesem Gerät', '<button class="btn" data-act="clearLog">Leeren</button>');
   h += '<div class="sec-t">Updates</div>';
+  h += row('FunkStille zieht um', 'Neue Versionen gibt es nur noch über Google Play', '<button class="btn" data-act="move">Ansehen</button>');
   h += row('Bei jedem Öffnen nach Updates suchen', 'Sieht bei GitHub nach (' + UPD_REPO + ')', sw('autoUpdate', cfg.autoUpdate));
   h += row('Jetzt nach Updates suchen', LS.get('updLast', ''), '<button class="btn" data-act="updCheck">Suchen</button>');
   h += row('Nach dem Update automatisch starten', ov ? 'Ist eingerichtet' : 'Braucht einmalig „Über anderen Apps einblenden“. Ohne: Meldung zum Öffnen.', ov ? '<span class="muted" style="font-size:13px">✓</span>' : '<button class="btn" data-act="relaunch">Einrichten</button>');
@@ -287,12 +288,13 @@ $('#settings').addEventListener('click', e => {
     case 'intro': return openNews(INTRO, 'Einführung');
     case 'fb': return openFeedback();
     case 'priv': return openSheet('Datenschutz', PRIVACY);
+    case 'move': return openMove();
   }
 });
 function openSheet(t, html) { $('#sheetTitle').textContent = t; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; }
 $('#sheetClose').addEventListener('click', () => $('#sheet').hidden = true);
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('#sheet').hidden = true; });
-const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Das VPN läuft nur auf deinem Handy. Es leitet nichts weiter – die Pakete gesperrter Apps werden einfach verworfen.</li><li>Sperrlog und Einstellungen bleiben auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>Update-Prüfung: eine Abfrage bei GitHub (' + UPD_REPO + ').</li><li>Feedback nur, wenn du es selbst über das Teilen-Menü verschickst.</li></ul><h4>Berechtigungen</h4><ul><li>VPN: für die Sperre.</li><li>Nutzungszugriff (optional): für den Datenverbrauch.</li><li>Über anderen Apps einblenden (optional): Neustart nach Updates.</li></ul></div>';
+const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Das VPN läuft nur auf deinem Handy. Es leitet nichts weiter – die Pakete gesperrter Apps werden einfach verworfen.</li><li>Sperrlog und Einstellungen bleiben auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>Update-Prüfung: eine Abfrage bei GitHub (' + UPD_REPO + ').</li><li>Feedback nur, wenn du es selbst über das Teilen-Menü verschickst.</li><li>Umzug zu Google Play: Deine E-Mail-Adresse geht nur an Chris, wenn du sie selbst abschickst. Er trägt sie bei Google Play als Tester ein.</li></ul><h4>Berechtigungen</h4><ul><li>VPN: für die Sperre.</li><li>Nutzungszugriff (optional): für den Datenverbrauch.</li><li>Über anderen Apps einblenden (optional): Neustart nach Updates.</li></ul></div>';
 
 /* ---------- Einführung & Neuigkeiten (Vollbild beim Öffnen) ---------- */
 const ART = {
@@ -360,13 +362,56 @@ function newsMark(i) {
   $$('#newsTrack .slide').forEach((d, k) => d.classList.toggle('vis', k === i));
   $('#newsNext').textContent = i === newsList.length - 1 ? 'Los geht’s' : 'Weiter';
 }
-function closeNews() { $('#news').hidden = true; }
+function closeNews() { $('#news').hidden = true; maybeShowMove(); }
 $('#newsTrack').addEventListener('scroll', e => { const t = e.target, i = Math.round(t.scrollLeft / t.clientWidth); if (i !== newsIdx) newsMark(i); });
 $('#newsNext').addEventListener('click', () => {
   if (newsIdx >= newsList.length - 1) return closeNews();
   const t = $('#newsTrack'); t.scrollTo({left: (newsIdx + 1) * t.clientWidth, behavior: 'smooth'}); newsMark(newsIdx + 1);
 });
 $('#newsClose').addEventListener('click', closeNews);
+
+/* ---------- Umzug zu Google Play (Erinnerung: Umzug.java) ---------- */
+const MOVE_MAIL = 'challengerhellcat727@gmail.com', MOVE_LINK = 'https://play.google.com/apps/internaltest/4701062220097974796';
+const MOVE_TEXT = 'Hallo Chris,\n\nbitte schalte mich für FunkStille im Play Store frei.\n\nMeine Google-E-Mail-Adresse (die aus dem Play Store): ';
+const moveSent = () => !!(N && N.moveSent && N.moveSent());
+const moveHint = on => on ? 'FunkStille erinnert dich nicht mehr daran.' : 'Bis dahin erinnert dich FunkStille alle zwei Tage.';
+function openMove() {
+  const s = moveSent();
+  openSheet('FunkStille zieht um', '<p>Neue Versionen gibt es ab jetzt nur noch über Google Play. Diese hier ist die letzte auf dem bisherigen Weg.</p>' +
+    '<div class="sec-t">1 · Adresse schicken</div><p>Schick Chris bitte die E-Mail-Adresse, mit der du im Play Store angemeldet bist. Ohne sie bekommst du keine Updates mehr.</p>' +
+    '<button class="btn solid wide" data-mv="mail">Adresse per E-Mail schicken</button><button class="btn wide" data-mv="share">Per WhatsApp oder anders schicken</button>' +
+    '<label class="set" style="margin-top:8px"><div class="l">Adresse geschickt<small id="mvHint">' + moveHint(s) + '</small></div><span class="sw"><input type="checkbox" id="mvSent" ' + (s ? 'checked' : '') + '><span></span></span></label>' +
+    '<div class="sec-t">2 · Einladung annehmen</div><p>Sobald Chris dich freigeschaltet hat: Link öffnen und die Einladung annehmen. Speichere dir den Link, du brauchst ihn in Schritt 3.</p>' +
+    '<button class="btn wide" data-mv="play">Link zum Play Store öffnen</button><button class="btn wide" data-mv="link">Link speichern oder teilen</button>' +
+    '<div class="sec-t">3 · Neu installieren</div><p>Deinstalliere erst diese FunkStille, sonst lässt sich die neue nicht installieren. Öffne dann den Link und installiere FunkStille aus dem Play Store. Bis dahin funktioniert diese Version normal weiter.</p>' +
+    '<p>Sperren, Favoriten und Sperrlog gehen dabei verloren. Schick dir die Liste deiner Sperren vorher selbst, dann hast du sie schnell wieder eingestellt.</p>' +
+    '<button class="btn wide" data-mv="list">Liste meiner Sperren schicken</button>' +
+    '<p class="muted" style="font-size:12.5px;margin-top:18px">Du findest das jederzeit unter Einstellungen → Updates.</p>');
+  $('#sheet .sheet-in').scrollTop = 0;
+}
+let moveShown = false;
+/* bei jedem Start einmal, nach Einführung und Neuigkeiten, bis die Adresse geschickt ist */
+function maybeShowMove() {
+  if (moveShown || moveSent() || !$('#news').hidden || !$('#upd').hidden) return;
+  moveShown = true; openMove();
+}
+$('#sheetBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-mv]'); if (!b || !N) return;
+  switch (b.dataset.mv) {
+    case 'mail': if (!N.mail(MOVE_MAIL, 'FunkStille: Einladung für den Play Store', MOVE_TEXT)) toast('Keine E-Mail-App gefunden – bitte an ' + MOVE_MAIL + ' schreiben'); return;
+    case 'share': return N.share('Adresse an Chris schicken', MOVE_TEXT);
+    case 'play': return N.openUrl(MOVE_LINK);
+    case 'link': return N.share('FunkStille im Play Store', 'FunkStille im Play Store: ' + MOVE_LINK);
+    case 'list': {
+      const names = s => [...s].map(label).sort(collator.compare).map(x => '• ' + x).join('\n') || '• keine';
+      return N.share('Meine Sperren in FunkStille', 'FunkStille – gesperrte Apps:\n' + names(blocked) + '\n\nFavoriten:\n' + names(favs));
+    }
+  }
+});
+$('#sheetBody').addEventListener('change', e => {
+  if (e.target.id !== 'mvSent' || !N) return;
+  N.setMoveSent(e.target.checked); $('#mvHint').textContent = moveHint(e.target.checked);
+});
 
 /* ---------- Feedback ---------- */
 const FB = {
@@ -470,7 +515,7 @@ function resumePendingUpdate() {
 
 /* ---------- Zurück-Taste ---------- */
 window.onBack = () => {
-  for (const id of ['#upd', '#fb', '#sheet', '#news']) if (!$(id).hidden) { if (id === '#upd') closeUpd(); else $(id).hidden = true; return true; }
+  for (const id of ['#upd', '#fb', '#sheet', '#news']) if (!$(id).hidden) { if (id === '#upd') closeUpd(); else if (id === '#news') closeNews(); else $(id).hidden = true; return true; }
   if (view !== 'apps') { show('apps'); return true; }
   return false;
 };
@@ -489,7 +534,7 @@ loadState(); if (cfg.usageOn) usage = LS.get('usageCache', {}); loadApps(); rend
 setTimeout(() => refreshUsage(true), 1200);
 (() => {
   const sp = $('#splash'); if (!sp) return;
-  const hide = () => { sp.classList.add('out'); setTimeout(() => { sp.remove(); maybeShowNews(); }, 300); };
+  const hide = () => { sp.classList.add('out'); setTimeout(() => { sp.remove(); maybeShowNews(); maybeShowMove(); }, 300); };
   setTimeout(hide, 1150);
   sp.addEventListener('click', hide, {once: true});
 })();

@@ -11,7 +11,7 @@ android {
         applicationId 'app.funkstille'
         minSdk 26
         targetSdk 37
-        versionCode parts[0].toInteger() * 1000 + parts[1].toInteger()
+        versionCode 1007 // letzte Version über GitHub (1.6 war 1006)
         versionName ver
     }
     signingConfigs {

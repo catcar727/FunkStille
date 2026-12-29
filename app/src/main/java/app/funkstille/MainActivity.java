@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
                     });
         }
         new Thread(() -> Vpn.apply(getApplicationContext())).start();
+        Umzug.schedule(this);
     }
 
     private void pushInsets(WindowInsets ins) {
@@ -328,6 +329,19 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void vpnSettings() {
             try { startActivity(new Intent(Settings.ACTION_VPN_SETTINGS)); } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface public boolean moveSent() { return Umzug.sent(MainActivity.this); }
+
+        @JavascriptInterface public void setMoveSent(boolean on) { Umzug.setSent(MainActivity.this, on); }
+
+        @JavascriptInterface public boolean mail(String to, String subject, String body) {
+            try {
+                startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + to + "?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body))));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface public void openUrl(String u) { openUrlNow(u); }

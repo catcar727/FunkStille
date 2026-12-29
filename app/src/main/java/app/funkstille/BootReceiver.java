@@ -12,6 +12,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         Vpn.apply(c);
+        Umzug.schedule(c);
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             try {
                 String v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
