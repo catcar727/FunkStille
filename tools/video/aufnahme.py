@@ -99,7 +99,7 @@ def prepare():
     sh(f"am set-debug-app --persistent {WEB}")
     for p in (WEB, APP):
         sh(f"pm grant {p} android.permission.POST_NOTIFICATIONS", ok=True)
-    url("https://example.com/")
+    url("https://en.m.wikipedia.org/wiki/Main_Page")
     time.sleep(25)
     shot("vorbereitung-chrome")
     app()
@@ -107,6 +107,10 @@ def prepare():
     js("closeNews(); $('#search').value='chrome'; query='chrome'; renderList(); 1")
     until("Chrome in der Liste", lambda: js(f"!!document.querySelector('.app[data-p=\"{WEB}\"]')"))
     shot("vorbereitung-app")
+    # Ab Android 15 füllt die WebView den ganzen Bildschirm, darum passen Seiten- und Bildschirmkoordinaten zusammen
+    hoehe = js("innerHeight*devicePixelRatio")
+    if abs(hoehe - 2400) > 6:
+        raise RuntimeError(f"WebView ist nicht bildschirmfüllend: {hoehe}")
     sh("input keyevent HOME")
     time.sleep(2)
 
@@ -117,7 +121,7 @@ def film():
     time.sleep(1.5)
     start = time.time() - 1.0
     cue("Chrome is online: the page loads.")
-    url("https://example.com/?before")
+    url("https://en.m.wikipedia.org/wiki/Radio")
     time.sleep(6)
     cue("FunkStille is a local firewall.\\NThe user picks which apps lose internet access.")
     app()
@@ -138,7 +142,7 @@ def film():
     cue("VPN is active. Chrome's packets are dropped on the device,\\Nso the page can no longer load.")
     if "tun" not in sh("ip addr", ok=True):
         raise RuntimeError("VPN läuft nicht")
-    url("https://example.org/?blocked")
+    url("https://en.m.wikipedia.org/wiki/Silence")
     time.sleep(14)
     shot("gesperrt")
     cue("The block log stays on the device.")
@@ -153,7 +157,7 @@ def film():
     time.sleep(2)
     tap(f'.app[data-p="{WEB}"] .sw')
     time.sleep(2)
-    url("https://example.org/?after")
+    url("https://en.m.wikipedia.org/wiki/Quiet")
     time.sleep(8)
     shot("frei")
     ende = time.time() - start
