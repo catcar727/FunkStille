@@ -379,6 +379,7 @@ function openMove() {
   const s = moveSent();
   openSheet('FunkStille zieht um', '<p>Neue Versionen gibt es ab jetzt nur noch über Google Play. Diese hier ist die letzte auf dem bisherigen Weg.</p>' +
     '<div class="sec-t">1 · Adresse schicken</div><p>Schick Chris bitte die E-Mail-Adresse, mit der du im Play Store angemeldet bist. Ohne sie bekommst du keine Updates mehr.</p>' +
+    '<p>Hast du sie ihm schon für eine andere seiner Apps geschickt, schalte einfach „Adresse geschickt“ ein.</p>' +
     '<button class="btn solid wide" data-mv="mail">Adresse per E-Mail schicken</button><button class="btn wide" data-mv="share">Per WhatsApp oder anders schicken</button>' +
     '<label class="set" style="margin-top:8px"><div class="l">Adresse geschickt<small id="mvHint">' + moveHint(s) + '</small></div><span class="sw"><input type="checkbox" id="mvSent" ' + (s ? 'checked' : '') + '><span></span></span></label>' +
     '<div class="sec-t">2 · Einladung annehmen</div><p>Sobald Chris dich freigeschaltet hat: Link öffnen und die Einladung annehmen. Speichere dir den Link, du brauchst ihn in Schritt 3.</p>' +

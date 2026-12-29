@@ -110,7 +110,7 @@ time.sleep(2)
 shot("2-benachrichtigung")
 sh("cmd statusbar collapse")
 time.sleep(1)
-scroll_to("Neu installieren")
+scroll_to("Liste meiner Sperren")  # Überschriften liest uiautomator in Großbuchstaben
 shot("3-weiter-unten")
 sh("input keyevent 4")
 time.sleep(1)
